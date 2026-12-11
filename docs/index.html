@@ -33,7 +33,7 @@ a{color:inherit;text-decoration:none}
 .chip{font-family:var(--mono);font-size:.8rem;color:var(--accent);border:1px solid var(--line2);border-radius:999px;padding:3px 10px;white-space:nowrap}
 
 /* ---------- hero ---------- */
-.hero{padding:56px 0 40px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;align-items:center}
+.hero{padding:40px 0 28px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;align-items:center}
 /* living eye - the protagonist */
 .eye-stage{position:relative;display:flex;flex-direction:column;align-items:center}
 .hero-main .lede{margin-top:26px}
@@ -70,7 +70,7 @@ h1 .hl{color:var(--accent)}
 @keyframes pulse{50%{opacity:.25}}
 
 /* console */
-.console-body{font-family:var(--mono);font-size:.92rem;line-height:1.75;padding:20px 22px;flex:1;min-height:400px}
+.console-body{font-family:var(--mono);font-size:.92rem;line-height:1.7;padding:18px 22px;flex:1;min-height:330px}
 .cline{white-space:pre-wrap;word-break:break-word}
 .cline .prompt{color:var(--accent);font-weight:700}
 .cline .cmd{color:var(--text)}
@@ -104,12 +104,12 @@ h1 .hl{color:var(--accent)}
 .spark .cap{font-family:var(--mono);font-size:.75rem;color:var(--faint);display:flex;justify-content:space-between;margin-top:4px}
 
 /* ---------- sections ---------- */
-section{padding:72px 0 8px}
-.sec-head{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:48px;align-items:end;margin-bottom:30px}
+section{padding:48px 0 4px}
+.sec-head{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;align-items:end;margin-bottom:24px}
 h2{font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;font-weight:720}
 .sec-head p{color:var(--muted);font-size:1.05rem;max-width:56ch}
 .features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;transition:border-color .2s ease,transform .2s ease}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;transition:border-color .2s ease,transform .2s ease}
 .card:hover{border-color:var(--line2);transform:translateY(-3px)}
 .card .tag{font-family:var(--mono);font-size:.85rem;color:var(--accent);margin-bottom:12px}
 .card h3{font-size:1.18rem;font-weight:680;margin-bottom:8px;letter-spacing:-.01em}
@@ -118,7 +118,7 @@ h2{font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;font-weight:720}
 
 /* quickstart */
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
-.step{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column}
+.step{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column}
 .step .n{font-family:var(--mono);color:var(--accent);font-size:.9rem;margin-bottom:10px}
 .step h3{font-size:1.12rem;margin-bottom:8px}
 .step p{color:var(--muted);font-size:1rem;margin-bottom:16px}
@@ -128,7 +128,7 @@ h2{font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;font-weight:720}
 
 
 /* for agents */
-.agents{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start}
+.agents{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:stretch}
 .prompt-panel{display:flex;flex-direction:column}
 .prompt-head{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);background:var(--panel2)}
 .prompt-head .panel-title{margin-left:0}
@@ -142,8 +142,9 @@ h2{font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;font-weight:720}
 .expand-btn{font-family:var(--mono);font-size:.85rem;font-weight:700;background:transparent;color:var(--accent);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;white-space:nowrap;transition:border-color .18s ease,color .18s ease}
 .expand-btn:hover{border-color:var(--accent)}
 .expand-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.agent-side{display:flex;flex-direction:column;gap:22px;min-width:0}
-.agent-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
+.agent-side,.agent-left{display:flex;flex-direction:column;gap:18px;min-width:0}
+.agent-left .prompt-panel,.agent-left .agent-card{flex:0 0 auto}
+.agent-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;flex:1}
 .agent-card .tag{font-family:var(--mono);font-size:.85rem;color:var(--accent);margin-bottom:12px}
 .agent-card h3{font-size:1.18rem;font-weight:680;margin-bottom:8px;letter-spacing:-.01em}
 .agent-card p{color:var(--muted);font-size:1rem;margin-bottom:14px}
@@ -154,11 +155,18 @@ h2{font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;font-weight:720}
 @media (max-width:980px){.agents{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.prompt-head .dot,.prompt-head .panel-title{display:none}.expand-btn{margin-right:auto}}
 
+
+.prompt-short{display:flex;flex-direction:column;gap:16px}
+.prompt-steps{list-style:none;display:grid;gap:10px}
+.prompt-steps li{display:flex;gap:14px;align-items:flex-start;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:13px 16px;font-size:1rem;color:var(--muted)}
+.prompt-steps b{font-family:var(--mono);color:var(--accent);font-size:.95rem;padding-top:2px}
+.prompt-steps strong{color:var(--text)}
+.prompt-foot{color:var(--faint);font-size:.95rem;margin-top:auto}
 /* security + footer */
-.sec-note{margin-top:64px;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:12px;padding:24px 28px;background:var(--panel);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
+.sec-note{margin-top:44px;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:12px;padding:24px 28px;background:var(--panel);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
 .sec-note h3{font-size:1.15rem;margin-bottom:6px}
 .sec-note p{color:var(--muted);font-size:1rem;max-width:72ch}
-footer{margin-top:72px;border-top:1px solid var(--line);padding:30px 0 44px;color:var(--faint);font-size:.95rem}
+footer{margin-top:48px;border-top:1px solid var(--line);padding:30px 0 44px;color:var(--faint);font-size:.95rem}
 footer .wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
 footer .mono{font-family:var(--mono);font-size:.85rem}
 footer a:hover{color:var(--text)}
@@ -341,6 +349,7 @@ python3 client/bridge.py pack --origin example.com</pre></article>
       <p>Hand this prompt to any agent - Codex, Claude Code, your own loop. With browser or computer use it does everything itself; without, it walks you through exactly 2 steps. Replace <code style="font-family:var(--mono)">YOUR_TOKEN</code> with your token (the extension popup mints and copies one, relay included, via <strong>Copy agent setup</strong>).</p>
     </div>
     <div class="agents">
+      <div class="agent-left">
       <div class="panel prompt-panel rv">
         <div class="prompt-head">
           <span class="dot on"></span><span class="dot"></span><span class="dot"></span>
@@ -348,7 +357,16 @@ python3 client/bridge.py pack --origin example.com</pre></article>
           <button class="expand-btn" id="togglePrompt" type="button" aria-expanded="false" aria-controls="setupPrompt">Show prompt</button>
           <button class="copy-btn" id="copyPrompt" type="button">Copy prompt</button>
         </div>
-        <p class="prompt-short" id="promptShort"><strong>One paste, set up A-Z.</strong> Copy the prompt, hand it to any agent, done. The full text stays folded here - expand only if you want to read it first.</p>
+        <div class="prompt-short" id="promptShort">
+          <p><strong>One paste, set up A-Z.</strong> Copy the prompt, hand it to any agent, done. The full text stays folded here - expand only if you want to read it first.</p>
+          <ol class="prompt-steps">
+            <li><b>1</b><span><strong>Relay</strong> - the agent starts it, or finds it already running.</span></li>
+            <li><b>2</b><span><strong>MCP</strong> - the agent registers Inspecto in its own config.</span></li>
+            <li><b>3</b><span><strong>Extension</strong> - with browser control it loads and connects it itself; without, you get exactly 2 steps.</span></li>
+            <li><b>4</b><span><strong>Verify</strong> - it lists your tabs and reports one line: connected.</span></li>
+          </ol>
+          <p class="prompt-foot">Works for Codex, Claude Code and any agent that can run a command. Your token never leaves your machine - the prompt carries it only to your own agent.</p>
+        </div>
         <pre class="prompt-body" id="setupPrompt" hidden>Set up Agent Inspecto for me, end to end. Do not ask me technical questions.
 
 Relay URL: http://127.0.0.1:8791
@@ -377,6 +395,12 @@ Token: YOUR_TOKEN
    many tabs you can see. If it fails, fix it yourself first; only
    come back to me with the exact error and the one click you need.</pre>
       </div>
+        <article class="agent-card rv"><div class="tag">skill + contract</div><h3>Teach your agent the rules</h3><p>The skill carries the same A-Z setup plus the safety rules: owner tabs only, pause switch, minimum data, audit log.</p>
+          <div class="agent-links">
+            <a class="btn" href="https://github.com/dankezo/agent-inspecto/blob/main/skills/agent-inspecto/SKILL.md">Agent skill</a>
+            <a class="btn" href="https://github.com/dankezo/agent-inspecto/blob/main/AGENTS.md">AGENTS.md</a>
+          </div></article>
+      </div>
       <div class="agent-side">
         <article class="agent-card rv"><div class="tag">npx - no clone</div><h3>CLI in one command</h3><p>The CLI and MCP server ship on npm. Python 3 on PATH, zero other dependencies.</p>
           <pre><span class="c"># verify the connection</span>
@@ -390,11 +414,6 @@ npx -y agent-inspecto tabs</pre></article>
            "agent-inspecto-mcp"],
   "env": { "BRIDGE_URL": "http://127.0.0.1:8791",
            "BRIDGE_TOKEN": "<span class="g">YOUR_TOKEN</span>" } } } }</pre></article>
-        <article class="agent-card rv"><div class="tag">skill + contract</div><h3>Teach your agent the rules</h3><p>The skill carries the same A-Z setup plus the safety rules: owner tabs only, pause switch, minimum data, audit log.</p>
-          <div class="agent-links">
-            <a class="btn" href="https://github.com/dankezo/agent-inspecto/blob/main/skills/agent-inspecto/SKILL.md">Agent skill</a>
-            <a class="btn" href="https://github.com/dankezo/agent-inspecto/blob/main/AGENTS.md">AGENTS.md</a>
-          </div></article>
       </div>
     </div>
   </section>
@@ -514,6 +533,10 @@ async function runConsole(){
   addLine("out","2 rules active - block trackers, rewrite /api/debug");
   addLine("","<span class='prompt'>$</span> <span class='cmd'>inspecto har export --tab 2 -o settings.har</span>");
   addLine("out","wrote settings.har - 212 entries - 640 KB");
+  addLine("","<span class='prompt'>$</span> <span class='cmd'>inspecto cookies --tab 1</span>");
+  addLine("out","27 cookies - 9 httpOnly - session expires in 60 days");
+  addLine("","<span class='prompt'>$</span> <span class='cmd'>inspecto console --tab 1 --tail 5</span>");
+  addLine("out","no errors - 2 warnings - last log 4 s ago");
   var i=0;
   while(true){
     var step=script[i%script.length]; i++;
@@ -594,7 +617,7 @@ if(!reduced) setInterval(function(){ if(!document.hidden) tick(); },1000);
 /* ---------- reveal ---------- */
 var io=new IntersectionObserver(function(es){
   es.forEach(function(e){ if(e.isIntersecting){e.target.classList.add("in"); io.unobserve(e.target);} });
-},{threshold:0,rootMargin:'0px 0px -4% 0px'});
+},{threshold:0,rootMargin:'0px 0px 240px 0px'});
 document.querySelectorAll(".rv").forEach(function(el){io.observe(el)});
 
 /* ---------- copy setup prompt ---------- */
