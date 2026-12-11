@@ -99,6 +99,8 @@ Plus the control plane:
   out-of-scope commands are rejected by the relay, fail closed
 - **Global pause switch** in the extension popup - while paused, every
   command returns `paused by owner`
+- **Live sidebar** - hit **Open sidebar** in the popup (or right-click)
+  to watch the eye, command log, latency and errors in real time
 - **Audit log** of every command (agent name + payload hash)
 - **Fail-safe proxy**: the optional egress proxy is off by default,
   cleared on every worker start, and turns itself off if its gateway

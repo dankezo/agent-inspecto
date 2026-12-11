@@ -4,6 +4,12 @@ All notable changes to Agent Inspecto. Versions before the public
 release were developed privately; dates are the original release
 dates.
 
+## 3.2.7 - 2026-12-11
+
+- Green-black dashboard, popup and live sidebar with the living eye
+- Two-way token flow: Generate/Copy in the popup, relay mints and prints MCP config
+- Fast hover tooltips, token show/hide, clipboard fix
+
 ## 3.2.6 - 2026-12-09
 
 Extension-only release; the relay stays at 3.2.5 and the wire
