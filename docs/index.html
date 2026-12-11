@@ -128,7 +128,7 @@ h2{font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;font-weight:720}
 
 
 /* for agents */
-.agents{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:stretch}
+.agents{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start}
 .prompt-panel{display:flex;flex-direction:column}
 .prompt-head{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);background:var(--panel2)}
 .prompt-head .panel-title{margin-left:0}
@@ -136,6 +136,12 @@ h2{font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;font-weight:720}
 .copy-btn:hover{background:#55e8ab;transform:translateY(-1px)}
 .copy-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .prompt-body{font-family:var(--mono);font-size:.84rem;line-height:1.65;color:#c9d6e0;padding:18px 20px;white-space:pre-wrap;word-break:break-word;flex:1}
+.prompt-body[hidden]{display:none}
+.prompt-short{padding:18px 20px;color:#c9d6e0;font-size:1rem;line-height:1.6;flex:1}
+.prompt-short strong{color:#fff}
+.expand-btn{font-family:var(--mono);font-size:.85rem;font-weight:700;background:transparent;color:var(--accent);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;white-space:nowrap;transition:border-color .18s ease,color .18s ease}
+.expand-btn:hover{border-color:var(--accent)}
+.expand-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .agent-side{display:flex;flex-direction:column;gap:22px;min-width:0}
 .agent-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
 .agent-card .tag{font-family:var(--mono);font-size:.85rem;color:var(--accent);margin-bottom:12px}
@@ -146,6 +152,7 @@ h2{font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;font-weight:720}
 .agent-card pre .g{color:var(--accent)}
 .agent-links{display:flex;gap:12px;flex-wrap:wrap}
 @media (max-width:980px){.agents{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.prompt-head .dot,.prompt-head .panel-title{display:none}.expand-btn{margin-right:auto}}
 
 /* security + footer */
 .sec-note{margin-top:64px;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:12px;padding:24px 28px;background:var(--panel);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
@@ -338,9 +345,11 @@ python3 client/bridge.py pack --origin example.com</pre></article>
         <div class="prompt-head">
           <span class="dot on"></span><span class="dot"></span><span class="dot"></span>
           <span class="panel-title">agent setup prompt - paste to any agent</span>
+          <button class="expand-btn" id="togglePrompt" type="button" aria-expanded="false" aria-controls="setupPrompt">Show prompt</button>
           <button class="copy-btn" id="copyPrompt" type="button">Copy prompt</button>
         </div>
-        <pre class="prompt-body" id="setupPrompt">Set up Agent Inspecto for me, end to end. Do not ask me technical questions.
+        <p class="prompt-short" id="promptShort"><strong>One paste, set up A-Z.</strong> Copy the prompt, hand it to any agent, done. The full text stays folded here - expand only if you want to read it first.</p>
+        <pre class="prompt-body" id="setupPrompt" hidden>Set up Agent Inspecto for me, end to end. Do not ask me technical questions.
 
 Relay URL: http://127.0.0.1:8791
 Token: YOUR_TOKEN
@@ -590,8 +599,14 @@ document.querySelectorAll(".rv").forEach(function(el){io.observe(el)});
 
 /* ---------- copy setup prompt ---------- */
 (function(){
-  var btn=$("copyPrompt"), pre=$("setupPrompt");
+  var btn=$("copyPrompt"), pre=$("setupPrompt"), tog=$("togglePrompt"), short=$("promptShort");
   if(!btn||!pre) return;
+  function setOpen(open){
+    pre.hidden=!open;
+    if(short) short.hidden=open;
+    if(tog){tog.setAttribute("aria-expanded",open?"true":"false");tog.textContent=open?"Hide prompt":"Show prompt";}
+  }
+  if(tog) tog.addEventListener("click",function(){setOpen(pre.hidden)});
   btn.addEventListener("click",function(){
     var text=pre.textContent;
     function done(ok){
@@ -605,7 +620,7 @@ document.querySelectorAll(".rv").forEach(function(el){io.observe(el)});
       var ok=false;
       try{ ok=document.execCommand("copy"); }catch(e){}
       ta.remove();
-      if(!ok){var r=document.createRange();r.selectNodeContents(pre);var s=getSelection();s.removeAllRanges();s.addRange(r);}
+      if(!ok){setOpen(true);var r=document.createRange();r.selectNodeContents(pre);var s=getSelection();s.removeAllRanges();s.addRange(r);}
       done(ok);
     }
     if(navigator.clipboard&&navigator.clipboard.writeText){
