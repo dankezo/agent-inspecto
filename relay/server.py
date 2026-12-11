@@ -46,12 +46,23 @@ payload itself is never stored in the log.
 
 Config: BRIDGE_PORT (env, default 8791), BRIDGE_AUDIT_LOG (env, default
 audit.log.jsonl next to this file). Binds 0.0.0.0.
+
+HTTPS (opt-in): BRIDGE_TLS=1 or --tls serves https://127.0.0.1:8791
+with a self-signed certificate for 127.0.0.1/localhost, generated once
+with openssl into ~/.agent-inspecto/tls/ (BRIDGE_TLS_DIR to move it,
+BRIDGE_TLS_CERT + BRIDGE_TLS_KEY to bring your own pair). Default stays
+plain HTTP: on localhost the traffic never leaves the machine. Turn TLS
+on when the relay lives on another machine than the browser/agent.
 """
 import hashlib
 import json
 import os
 import re
 import secrets
+import shutil
+import ssl
+import subprocess
+import sys
 import threading
 import uuid
 from datetime import datetime
@@ -487,12 +498,109 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_json(404, {"status": "unknown"})
 
 
+def _tls_enabled():
+    if "--tls" in sys.argv[1:]:
+        return True
+    if "--no-tls" in sys.argv[1:]:
+        return False
+    return os.environ.get("BRIDGE_TLS", "").strip().lower() in (
+        "1", "true", "yes", "on")
+
+
+TLS = _tls_enabled()
+SCHEME = "https" if TLS else "http"
+
+
+def _tls_paths():
+    cert = os.environ.get("BRIDGE_TLS_CERT", "")
+    key = os.environ.get("BRIDGE_TLS_KEY", "")
+    if cert or key:
+        if not (cert and key):
+            raise SystemExit(
+                "BRIDGE_TLS_CERT and BRIDGE_TLS_KEY must be set together.")
+        return cert, key, False
+    tls_dir = os.environ.get("BRIDGE_TLS_DIR") or os.path.join(
+        os.path.expanduser("~"), ".agent-inspecto", "tls")
+    return (os.path.join(tls_dir, "cert.pem"),
+            os.path.join(tls_dir, "key.pem"), True)
+
+
+def _ensure_self_signed(cert, key):
+    """Mint a self-signed cert for 127.0.0.1/localhost once, via openssl."""
+    if os.path.exists(cert) and os.path.exists(key):
+        return
+    openssl = shutil.which("openssl")
+    if not openssl:
+        raise SystemExit(
+            "BRIDGE_TLS needs a certificate and openssl was not found to "
+            "generate one.\nInstall openssl, or create a pair yourself:\n"
+            "  openssl req -x509 -newkey rsa:2048 -nodes -days 825 \\\n"
+            "    -keyout key.pem -out cert.pem -subj /CN=localhost \\\n"
+            "    -addext subjectAltName=IP:127.0.0.1,DNS:localhost\n"
+            "then restart with BRIDGE_TLS_CERT=cert.pem "
+            "BRIDGE_TLS_KEY=key.pem.\n"
+            "Refusing to fall back to plain HTTP when TLS was requested.")
+    os.makedirs(os.path.dirname(cert), exist_ok=True)
+    cmd = [openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+           "-days", "825", "-keyout", key, "-out", cert,
+           "-subj", "/CN=localhost",
+           "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost"]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        # Older openssl without -addext: retry via a temp config file.
+        cfg = cert + ".cnf"
+        with open(cfg, "w", encoding="utf-8") as fh:
+            fh.write("[req]\ndistinguished_name=dn\nx509_extensions=ext\n"
+                     "[dn]\n[ext]\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n")
+        proc = subprocess.run(
+            [openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+             "-days", "825", "-keyout", key, "-out", cert,
+             "-subj", "/CN=localhost", "-config", cfg],
+            capture_output=True, text=True)
+        try:
+            os.remove(cfg)
+        except OSError:
+            pass
+    if proc.returncode != 0:
+        raise SystemExit("openssl failed to generate a certificate:\n"
+                         + (proc.stderr or proc.stdout).strip())
+    try:
+        os.chmod(key, 0o600)
+    except OSError:
+        pass
+    print("Generated a self-signed TLS certificate at " + cert
+          + " (valid for 127.0.0.1 and localhost).", flush=True)
+
+
+def _wrap_tls(server):
+    cert, key, managed = _tls_paths()
+    if managed:
+        _ensure_self_signed(cert, key)
+    elif not (os.path.exists(cert) and os.path.exists(key)):
+        raise SystemExit("BRIDGE_TLS_CERT/BRIDGE_TLS_KEY point at missing "
+                         "files: " + cert + " / " + key)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.load_cert_chain(cert, key)
+    server.socket = ctx.wrap_socket(server.socket, server_side=True)
+    return cert
+
+
 def main():
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    if TLS:
+        _wrap_tls(server)
     names = sorted({info["name"] for info in TOKENS.values()})
     print("Agent Inspecto relay v" + VERSION
-          + " listening on 0.0.0.0:" + str(PORT)
+          + " listening on " + SCHEME + "://0.0.0.0:" + str(PORT)
           + " for agents: " + ", ".join(names), flush=True)
+    if TLS:
+        print("Self-signed certificate: open " + SCHEME + "://127.0.0.1:"
+              + str(PORT) + " in the browser once and accept the "
+              "certificate warning, or the extension cannot reach the "
+              "relay. Agents using the CLI/MCP against this relay need "
+              "BRIDGE_TLS_INSECURE=1 (or BRIDGE_CA_CERT=<cert path>).",
+              flush=True)
     _print_setup_help()
     server.serve_forever()
 
@@ -505,14 +613,16 @@ def _print_setup_help():
     When we minted the token, print it with a paste-ready MCP config.
     When the owner configured it via env, never echo it back.
     """
-    url = "http://127.0.0.1:" + str(PORT)
+    url = SCHEME + "://127.0.0.1:" + str(PORT)
     if GENERATED_TOKEN:
         mcp = {
             "mcpServers": {
                 "agent-inspecto": {
                     "command": "npx",
                     "args": ["-y", "-p", "agent-inspecto", "agent-inspecto-mcp"],
-                    "env": {"BRIDGE_URL": url, "BRIDGE_TOKEN": GENERATED_TOKEN},
+                    "env": dict(
+                        {"BRIDGE_URL": url, "BRIDGE_TOKEN": GENERATED_TOKEN},
+                        **({"BRIDGE_TLS_INSECURE": "1"} if TLS else {})),
                 }
             }
         }

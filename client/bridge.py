@@ -32,6 +32,8 @@ then origin).
 Env:
   BRIDGE_URL    relay base URL (default http://127.0.0.1:8791)
   BRIDGE_TOKEN  one of the relay tokens (required)
+  BRIDGE_CA_CERT / BRIDGE_TLS_INSECURE=1
+                for an https relay with a self-signed certificate
 
 Exit codes: 0 = command ok, 1 = command ran but returned an error,
 2 = relay unreachable, refused (401/403), or timeout.
@@ -39,12 +41,28 @@ Exit codes: 0 = command ok, 1 = command ran but returned an error,
 import argparse
 import json
 import os
+import ssl
 import sys
 import time
 import urllib.error
 import urllib.request
 
 VERSION = "3.2.6"
+
+def _ssl_context():
+    """TLS for an https relay: BRIDGE_CA_CERT pins a cert file (the
+    relay's self-signed cert works), BRIDGE_TLS_INSECURE=1 skips
+    verification for a self-signed relay you control."""
+    ca = os.environ.get("BRIDGE_CA_CERT", "")
+    if ca:
+        return ssl.create_default_context(cafile=ca)
+    if os.environ.get("BRIDGE_TLS_INSECURE", "").strip().lower() in (
+            "1", "true", "yes", "on"):
+        return ssl._create_unverified_context()
+    return None
+
+
+SSL_CONTEXT = _ssl_context()
 
 
 def request(method, url, token, body=None, timeout=30):
@@ -54,7 +72,7 @@ def request(method, url, token, body=None, timeout=30):
     if data is not None:
         req.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as res:
+        with urllib.request.urlopen(req, timeout=timeout, context=SSL_CONTEXT) as res:
             return json.loads(res.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "replace")

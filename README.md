@@ -169,6 +169,39 @@ npx -y agent-inspecto tabs
 npx -y agent-inspecto pack --origin example.com
 ```
 
+### HTTPS (only when the relay is not on localhost)
+
+On localhost, plain `http://127.0.0.1:8791` is enough: the traffic
+never leaves your machine, and the token still gates every command.
+HTTPS matters when the relay runs on a different machine than the
+browser or the agent, so the token and command payloads are not
+readable on the wire.
+
+```bash
+cd relay
+BRIDGE_TLS=1 python3 server.py        # or: python3 server.py --tls
+```
+
+The relay serves `https://127.0.0.1:8791` with a self-signed
+certificate for `127.0.0.1`/`localhost`, generated once with openssl
+into `~/.agent-inspecto/tls/` (`BRIDGE_TLS_DIR` moves it;
+`BRIDGE_TLS_CERT` + `BRIDGE_TLS_KEY` bring your own pair, for example
+a real certificate for a hostname). Two one-time steps come with
+self-signed:
+
+1. **Browser:** open `https://127.0.0.1:8791` once and accept the
+   certificate warning, then set the popup Relay field to the
+   `https://` address. Until the browser accepts the certificate,
+   the extension cannot reach the relay.
+2. **Agent:** point `BRIDGE_URL` at the `https://` address and either
+   pin the certificate with `BRIDGE_CA_CERT=~/.agent-inspecto/tls/cert.pem`
+   (CLI and MCP server both honour it) or, for a relay you control,
+   set `BRIDGE_TLS_INSECURE=1` to skip verification.
+
+If openssl is missing, the relay refuses to start in TLS mode and
+prints the exact command to create a certificate yourself - it never
+silently falls back to plain HTTP when TLS was requested.
+
 ## Examples
 
 ```bash
@@ -258,8 +291,9 @@ browsing life.
 - One named token per agent; scope it to the origins it needs; revoke
   by removing it from the relay config.
 - Never expose the relay to the internet without authentication in
-  front of it. Beyond localhost, put it behind HTTPS and a reverse
-  proxy you control, or a private network (VPN, Tailscale, SSH tunnel).
+  front of it. Beyond localhost, enable its built-in HTTPS
+  (`BRIDGE_TLS=1`, see Quickstart) behind a reverse proxy you control,
+  or keep it on a private network (VPN, Tailscale, SSH tunnel).
 - Use the popup pause switch whenever agents should not act.
 - Review the audit log if you ever wonder what an agent did.
 
