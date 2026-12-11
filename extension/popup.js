@@ -12,8 +12,8 @@ const $ = (id) => document.getElementById(id);
 function renderPause(paused) {
   $("paused").checked = Boolean(paused);
   $("pauseState").textContent = paused
-    ? "State: PAUSED. Commands will be refused with a paused by owner error."
-    : "State: running. Any agent with a valid token can run code in any open tab.";
+    ? "PAUSED. Commands are refused with a paused by owner error."
+    : "Running. Any agent with a valid token can run code in any open tab.";
 }
 
 function renderProxy(summary, failsafe) {
@@ -44,18 +44,48 @@ async function load() {
   $("autoCapture").checked = Boolean(cfg.inspectoAutoCapture);
   $("relayUrl").value = cfg.relayUrl || DEFAULT_RELAY_URL;
   $("token").value = cfg.token || "";
-  $("status").textContent = "Relay: " + (cfg.lastStatus || "unknown");
+  $("statusText").textContent = "Relay: " + (cfg.lastStatus || "unknown");
   $("lastEvent").textContent = cfg.lastEvent || "None yet.";
   renderPause(cfg.paused);
   renderProxy(cfg.inspectoProxy, cfg.lastProxyFailsafe);
 }
 
+// One Save for everything in the compact popup: relay, token,
+// instance label and auto-capture.
 $("save").addEventListener("click", async () => {
   await chrome.storage.local.set({
     relayUrl: $("relayUrl").value.trim(),
-    token: $("token").value.trim()
+    token: $("token").value.trim(),
+    inspectoInstance: $("instance").value.trim() || "main",
+    inspectoAutoCapture: $("autoCapture").checked
   });
-  $("status").textContent = "Saved. The background worker picks this up within a few seconds.";
+  $("statusText").textContent = "Saved. The background worker picks this up within a few seconds.";
+});
+
+// Main door to the side panel. chrome.sidePanel.open must run inside
+// the click's user gesture; the official pattern resolves the active
+// tab first, then opens. Firefox has no sidePanel API and uses
+// sidebarAction instead. The right-click menu in background.js is
+// only the side door.
+$("openSidebar").addEventListener("click", async () => {
+  try {
+    if (chrome.sidePanel && chrome.sidePanel.open) {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      await chrome.sidePanel.open(tab ? { tabId: tab.id } : {});
+      window.close();
+      return;
+    }
+    const sa = (globalThis.browser && globalThis.browser.sidebarAction) ||
+               chrome.sidebarAction;
+    if (sa && sa.open) {
+      await sa.open();
+      window.close();
+      return;
+    }
+    $("statusText").textContent = "This browser has no side panel API. Use the Live Console instead.";
+  } catch (e) {
+    $("statusText").textContent = "Could not open the sidebar: " + ((e && e.message) || e);
+  }
 });
 
 $("paused").addEventListener("change", async () => {
@@ -78,15 +108,7 @@ $("proxyOff").addEventListener("click", async () => {
     inspectoProxy: offSummary
   });
   renderProxy(offSummary, null);
-  $("status").textContent = "Proxy cleared. The browser is direct now.";
-});
-
-$("saveInstance").addEventListener("click", async () => {
-  await chrome.storage.local.set({
-    inspectoInstance: $("instance").value.trim() || "main",
-    inspectoAutoCapture: $("autoCapture").checked
-  });
-  $("status").textContent = "Instance settings saved.";
+  $("statusText").textContent = "Proxy cleared. The browser is direct now.";
 });
 
 load();
@@ -95,16 +117,16 @@ load();
 function detectStackLine() {
   const ua = navigator.userAgent || "";
   let browser = "unknown browser";
-  if (/Edg\//.test(ua)) browser = "Microsoft Edge";
+  if (/Edg\//.test(ua)) browser = "Edge";
   else if (/Firefox\//.test(ua)) browser = "Firefox";
   else if (/Chrome\//.test(ua)) browser = "Chrome";
   else if (/Safari\//.test(ua)) browser = "Safari";
   const engine = /Firefox\//.test(ua) ? "Gecko" : (/Safari\//.test(ua) && !/Chrome\//.test(ua) ? "WebKit" : "Blink");
   const cdp = Boolean(chrome.debugger) && engine === "Blink";
-  return "stack: " + browser + " - " + engine + " - CDP " + (cdp ? "full" : "limited (scripting route)");
+  return browser + " - " + engine + " - CDP " + (cdp ? "full" : "limited");
 }
 async function loadStack() {
-  try { $("stackLine").textContent = detectStackLine(); } catch { $("stackLine").textContent = "stack: unknown"; }
+  try { $("stackLine").textContent = detectStackLine(); } catch { $("stackLine").textContent = "unknown stack"; }
   const cfg = await chrome.storage.local.get(["relayUrl"]);
   const base = (cfg.relayUrl || DEFAULT_RELAY_URL).replace(/\/$/, "");
   $("dashLink").href = base + "/dashboard";
@@ -112,3 +134,8 @@ async function loadStack() {
   if (st.lastStatus && /connected/.test(st.lastStatus)) $("status").classList.add("on");
 }
 loadStack();
+if (!(chrome.sidePanel && chrome.sidePanel.open) &&
+    !((globalThis.browser && globalThis.browser.sidebarAction) || chrome.sidebarAction)) {
+  $("openSidebar").disabled = true;
+  $("openSidebar").title = "This browser has no side panel API";
+}

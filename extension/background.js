@@ -89,6 +89,39 @@ async function setLastEvent(text) {
   await chrome.storage.local.set({ lastEvent: text, lastEventAt: Date.now() });
 }
 
+// ---------- side panel activity feed ----------
+// The side panel (sidepanel.html) renders from storage: a capped log
+// of command metadata plus running stats. Metadata only - type,
+// target pattern, ok/error, latency. Payloads and results never land
+// here, so the panel cannot leak page data.
+const ACTIVITY_CAP = 50;
+
+async function recordActivity(entry) {
+  try {
+    const cur = await chrome.storage.local.get(["activityLog", "activityStats"]);
+    const log = Array.isArray(cur.activityLog) ? cur.activityLog : [];
+    log.push(entry);
+    while (log.length > ACTIVITY_CAP) log.shift();
+    const prev = cur.activityStats || {};
+    const count = (prev.count || 0) + 1;
+    const errors = (prev.errors || 0) + (entry.ok ? 0 : 1);
+    const totalMs = (prev.totalMs || 0) + entry.latencyMs;
+    await chrome.storage.local.set({
+      activityLog: log,
+      activityStats: { count, errors, totalMs,
+                       avgLatencyMs: Math.round(totalMs / count) }
+    });
+  } catch { /* the feed is best-effort, never block a command on it */ }
+}
+
+async function setAgentRunning(v) {
+  try { await chrome.storage.local.set({ agentRunning: Boolean(v) }); } catch {}
+}
+
+function hostOf(url) {
+  try { return new URL(url).hostname; } catch { return ""; }
+}
+
 // ---------- per-tab debugger sessions and capture buffers ----------
 
 const sessions = new Map(); // tabId -> session
@@ -1590,6 +1623,8 @@ async function handleCommand(cfg, cmd) {
   // immediately, not whenever the current poll happens to end.
   cfg = await getConfig();
   const type = cmd.type || "eval";
+  const startedAt = Date.now();
+  await setAgentRunning(true);
   let tabInfo = null;
   const describe = (ok, extra) =>
     new Date().toLocaleTimeString() + " cmd " + String(cmd.id).slice(0, 8) +
@@ -1621,6 +1656,12 @@ async function handleCommand(cfg, cmd) {
       armIntercept(tab.id, rule, timeoutMs)
         .then(async (outcome) => {
           const ok = outcome.status === "intercepted";
+          await recordActivity({
+            ts: Date.now(), action: type, params: cmd.originPattern || "",
+            ok, latencyMs: Date.now() - startedAt,
+            summary: ok ? "intercepted"
+                        : (outcome.error || outcome.note || outcome.status || "no match")
+          });
           await postResult(cfg, {
             id: cmd.id,
             ok,
@@ -1630,6 +1671,11 @@ async function handleCommand(cfg, cmd) {
           });
         })
         .catch(async (e) => {
+          await recordActivity({
+            ts: Date.now(), action: type, params: cmd.originPattern || "",
+            ok: false, latencyMs: Date.now() - startedAt,
+            summary: String((e && e.message) || e).slice(0, 120)
+          });
           await postResult(cfg, {
             id: cmd.id,
             ok: false,
@@ -1654,11 +1700,23 @@ async function handleCommand(cfg, cmd) {
     const cap = (type === "har" || type === "pack") ? HAR_CAP : (out.raw ? SNAPSHOT_CAP : RESULT_CAP);
     const result = capSerialize(out.value, cap);
     await setLastEvent(describe(true));
+    await recordActivity({
+      ts: Date.now(), action: type, params: cmd.originPattern || "",
+      ok: true, latencyMs: Date.now() - startedAt,
+      summary: (tabInfo && hostOf(tabInfo.url)) || "done"
+    });
     await postResult(cfg, { id: cmd.id, ok: true, result, tab: tabInfo });
   } catch (e) {
     const message = String((e && e.message) || e);
     await setLastEvent(describe(false, "error=" + message));
+    await recordActivity({
+      ts: Date.now(), action: type, params: cmd.originPattern || "",
+      ok: false, latencyMs: Date.now() - startedAt,
+      summary: message.slice(0, 120)
+    });
     await postResult(cfg, { id: cmd.id, ok: false, error: message, tab: tabInfo });
+  } finally {
+    await setAgentRunning(false);
   }
 }
 
@@ -1735,6 +1793,39 @@ if (chrome.storage && chrome.storage.onChanged) {
     if (changes && changes.inspectoProxyOff) {
       proxyOffInternal("owner popup kill switch").catch(() => {});
     }
+  });
+}
+
+// ---------- side panel entry points ----------
+// The popup button is the main door (chrome.sidePanel.open inside its
+// click gesture). The right-click menu is the side door: on the
+// toolbar icon and on any page. Firefox has no sidePanel API; it uses
+// sidebarAction instead, so both routes are guarded.
+function openSidePanel(tab) {
+  try {
+    if (chrome.sidePanel && chrome.sidePanel.open) {
+      const opts = tab && tab.windowId != null ? { windowId: tab.windowId } : {};
+      const p = chrome.sidePanel.open(opts);
+      if (p && p.catch) p.catch(() => {});
+      return;
+    }
+  } catch { /* fall through to the Firefox route */ }
+  try {
+    const sa = (globalThis.browser && globalThis.browser.sidebarAction) ||
+               chrome.sidebarAction;
+    if (sa && sa.open) sa.open();
+  } catch { /* no side panel on this browser */ }
+}
+
+if (chrome.contextMenus && chrome.contextMenus.create) {
+  // Created at worker start; a duplicate id on restart only sets
+  // runtime.lastError, which the callback swallows.
+  chrome.contextMenus.create(
+    { id: "inspecto-open-sidebar", title: "Open Inspecto sidebar",
+      contexts: ["action", "page"] },
+    () => void chrome.runtime.lastError);
+  chrome.contextMenus.onClicked.addListener((info, tab) => {
+    if (info && info.menuItemId === "inspecto-open-sidebar") openSidePanel(tab);
   });
 }
 

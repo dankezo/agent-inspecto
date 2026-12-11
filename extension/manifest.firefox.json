@@ -37,7 +37,13 @@
   "alarms",
   "cookies",
   "webRequest",
-  "webNavigation"
+  "webNavigation",
+  "contextMenus"
  ],
+ "sidebar_action": {
+  "default_icon": "icons/icon32.png",
+  "default_panel": "sidepanel.html",
+  "default_title": "Agent Inspecto - Live"
+ },
  "version": "3.2.6"
 }

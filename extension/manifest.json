@@ -31,7 +31,12 @@
   "cookies",
   "proxy",
   "privacy",
-  "webNavigation"
+  "webNavigation",
+  "contextMenus",
+  "sidePanel"
  ],
+ "side_panel": {
+  "default_path": "sidepanel.html"
+ },
  "version": "3.2.6"
 }
