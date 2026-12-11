@@ -91,12 +91,14 @@ def _load_tokens():
     single = os.environ.get("BRIDGE_TOKEN", "")
     if single:
         agents[single] = {"name": "default", "origins": None}
+    generated = None
     if not agents:
-        tok = secrets.token_hex(16)
-        agents[tok] = {"name": "default", "origins": None}
-        print("WARNING: no BRIDGE_TOKEN/BRIDGE_TOKENS set; generated token "
-              "for this run: " + tok, flush=True)
-    return agents
+        # No token configured: mint one for this run. The user never
+        # has to invent a token - main() prints it with a paste-ready
+        # agent config and the two lines for the extension popup.
+        generated = secrets.token_hex(32)
+        agents[generated] = {"name": "default", "origins": None}
+    return agents, generated
 
 
 def _parse_tokens(raw):
@@ -132,7 +134,7 @@ def _parse_tokens(raw):
     return agents
 
 
-TOKENS = _load_tokens()
+TOKENS, GENERATED_TOKEN = _load_tokens()
 
 _lock = threading.Condition()
 _audit_lock = threading.Lock()
@@ -491,7 +493,45 @@ def main():
     print("Agent Inspecto relay v" + VERSION
           + " listening on 0.0.0.0:" + str(PORT)
           + " for agents: " + ", ".join(names), flush=True)
+    _print_setup_help()
     server.serve_forever()
+
+
+def _print_setup_help():
+    """Token flow, both directions, printed once at startup.
+
+    The user is an agent user: the token either travels from the
+    extension into the agent, or from here into the extension popup.
+    When we minted the token, print it with a paste-ready MCP config.
+    When the owner configured it via env, never echo it back.
+    """
+    url = "http://127.0.0.1:" + str(PORT)
+    if GENERATED_TOKEN:
+        mcp = {
+            "mcpServers": {
+                "agent-inspecto": {
+                    "command": "npx",
+                    "args": ["-y", "-p", "agent-inspecto", "agent-inspecto-mcp"],
+                    "env": {"BRIDGE_URL": url, "BRIDGE_TOKEN": GENERATED_TOKEN},
+                }
+            }
+        }
+        print("\nNo BRIDGE_TOKEN was set, so one was generated for this run:\n"
+              "\n  " + GENERATED_TOKEN + "\n"
+              "\n1. Paste it into the extension: Inspecto icon -> Token field -> Save.\n"
+              "2. Give it to your agent - paste this into its MCP config:\n\n"
+              + json.dumps(mcp, indent=2) + "\n"
+              "\nThis token dies when the relay stops. To keep one token across\n"
+              "restarts, start the relay with BRIDGE_TOKEN set to a value you\n"
+              "generated in the extension popup (Generate -> Copy), or reuse\n"
+              "the token above.\n", flush=True)
+    else:
+        print("Token configured via environment (not echoed). The same value\n"
+              "must be in the extension popup (Inspecto icon -> Token -> Save)\n"
+              "and in your agent config as BRIDGE_TOKEN, with BRIDGE_URL=" + url + ".\n"
+              "No token handy? Open the popup, hit Generate, then Copy it into\n"
+              "your agent and restart this relay with BRIDGE_TOKEN set to it.\n",
+              flush=True)
 
 
 if __name__ == "__main__":

@@ -62,6 +62,45 @@ $("save").addEventListener("click", async () => {
   $("statusText").textContent = "Saved. The background worker picks this up within a few seconds.";
 });
 
+// Token flow, both directions. The user is an agent user: either the
+// extension mints the token and they copy it into their agent's
+// config, or the relay/agent minted it and they paste it above.
+// Generate fills the field AND saves immediately, so Copy is the
+// only step left. 32 random bytes as hex: relay tokens must not
+// contain "@" or ",", hex always passes.
+$("genToken").addEventListener("click", async () => {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  $("token").value = token;
+  await chrome.storage.local.set({
+    relayUrl: $("relayUrl").value.trim() || DEFAULT_RELAY_URL,
+    token
+  });
+  $("statusText").textContent =
+    "Token generated and saved. Copy it into your agent (BRIDGE_TOKEN) and start the relay with the same value.";
+});
+
+$("copyToken").addEventListener("click", async () => {
+  const token = $("token").value.trim();
+  if (!token) {
+    $("statusText").textContent = "No token yet. Generate one, or paste the token your relay printed.";
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(token);
+  } catch {
+    $("token").type = "text";
+    $("token").select();
+    document.execCommand("copy");
+    $("token").type = "password";
+  }
+  const btn = $("copyToken");
+  btn.textContent = "Copied";
+  setTimeout(() => { btn.textContent = "Copy"; }, 1600);
+  $("statusText").textContent = "Token copied. Paste it into your agent config as BRIDGE_TOKEN.";
+});
+
 // Main door to the side panel. chrome.sidePanel.open must run inside
 // the click's user gesture; the official pattern resolves the active
 // tab first, then opens. Firefox has no sidePanel API and uses

@@ -106,32 +106,52 @@ Plus the control plane:
 
 ## Quickstart
 
-**1. Run the relay**
+You never invent a token. Inspecto mints it for you, and it travels
+one of two ways between your browser and your agent. Pick either.
+
+**Direction A - extension first (token goes into your agent)**
+
+1. Install the extension: open `chrome://extensions` (or
+   `edge://extensions`), enable Developer mode, "Load unpacked",
+   select `extension/`.
+2. Click the Inspecto icon, hit **Generate** next to the Token field.
+   The token is saved in the extension immediately. Hit **Copy**.
+3. Start the relay with that token, and give the same value to your
+   agent as `BRIDGE_TOKEN`:
 
 ```bash
 cd relay
-BRIDGE_TOKEN=$(openssl rand -hex 24) python3 server.py
+BRIDGE_TOKEN=<paste the copied token> python3 server.py
 # port 8791 by default (BRIDGE_PORT to change)
 ```
 
-Or one named, optionally origin-scoped token per agent:
+**Direction B - relay first (token goes into the extension)**
+
+1. Start the relay with no token at all:
 
 ```bash
-BRIDGE_TOKENS="agent-a:TOKEN1,agent-b:TOKEN2@example.com,*.example.org" \
+cd relay
+python3 server.py
+```
+
+2. It generates a token and prints it, plus a ready-to-paste MCP
+   config for your agent. Paste the token into the extension popup
+   (Inspecto icon, Token field, Save), and paste the MCP config into
+   your agent. Note: a generated token dies when the relay stops -
+   use Direction A for a token that survives restarts.
+
+One named, optionally origin-scoped token per agent is also supported:
+
+```bash
+BRIDGE_TOKENS="agent-a:<token-a>,agent-b:<token-b>@example.com,*.example.org" \
   python3 server.py
 ```
 
-**2. Install the extension**
-
-Open `chrome://extensions` (or `edge://extensions`), enable Developer
-mode, "Load unpacked", select `extension/`. Click the Inspecto icon,
-set the relay URL (default `http://127.0.0.1:8791`) and paste a token.
-
-**3. Drive it**
+**Drive it**
 
 ```bash
 export BRIDGE_URL="http://127.0.0.1:8791"
-export BRIDGE_TOKEN="YOUR_TOKEN"
+export BRIDGE_TOKEN="<the same token as above>"
 
 python3 client/bridge.py tabs
 python3 client/bridge.py eval --origin example.com \
