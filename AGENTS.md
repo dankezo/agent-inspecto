@@ -34,6 +34,46 @@ first, then the mechanics. The full command contract is in
    asks for it, and restore what you changed (rules off, proxy direct)
    when you are done.
 
+## Setting Inspecto up for the owner (A-Z)
+
+If the owner asks you to set Inspecto up, run this exact procedure -
+the same prompt the extension popup's **Copy agent setup** button,
+the project Pages site, the README and the agent skill
+(`skills/agent-inspecto/SKILL.md`) hand out, word for word except
+the relay URL and token values. Replace `YOUR_TOKEN` (and the relay
+URL, if theirs differs) with the real values; never guess a token
+the owner already has.
+
+```text
+Set up Agent Inspecto for me, end to end. Do not ask me technical questions.
+
+Relay URL: http://127.0.0.1:8791
+Token: YOUR_TOKEN
+
+1. Relay: if nothing answers at the relay URL, get it from
+   https://github.com/dankezo/agent-inspecto (clone, or the relay zip
+   from Releases) and run:  BRIDGE_TOKEN=YOUR_TOKEN python3 relay/server.py
+   Keep it running in the background.
+2. MCP: register this server in your own config, then reload it:
+   {"mcpServers":{"agent-inspecto":{"command":"npx","args":["-y","-p","agent-inspecto","agent-inspecto-mcp"],
+   "env":{"BRIDGE_URL":"http://127.0.0.1:8791","BRIDGE_TOKEN":"YOUR_TOKEN"}}}}
+3. Extension:
+   - If you have browser or computer-use control of my machine, do it
+     all yourself: open the browser extensions page, enable developer
+     mode, load the unpacked extension/ folder from the repo (or the
+     release zip), open the Inspecto popup, paste the relay URL and
+     token above, click Save, and confirm the popup says connected.
+     I should not have to touch anything.
+   - Only if you have no browser/computer use, tell me exactly these
+     2 steps and nothing else: (a) load the Inspecto extension from
+     the repo/release zip in my browser, (b) open its popup, paste
+     the relay URL and token above, click Save.
+4. Verify with the tabs tool (or: BRIDGE_URL=http://127.0.0.1:8791 BRIDGE_TOKEN=YOUR_TOKEN npx -y agent-inspecto tabs).
+   When it lists my open tabs, report one line: connected, plus how
+   many tabs you can see. If it fails, fix it yourself first; only
+   come back to me with the exact error and the one click you need.
+```
+
 ## Connecting
 
 You need two values from the owner - never invent or guess them:
@@ -43,14 +83,15 @@ You need two values from the owner - never invent or guess them:
 
 ### Option A: MCP
 
-If your harness supports MCP, register the stdio server in `mcp/`:
+If your harness supports MCP, register the stdio server from npm
+(no clone needed; Python 3 on PATH):
 
 ```json
 {
   "mcpServers": {
     "agent-inspecto": {
-      "command": "python3",
-      "args": ["/path/to/agent-inspecto/mcp/server.py"],
+      "command": "npx",
+      "args": ["-y", "-p", "agent-inspecto", "agent-inspecto-mcp"],
       "env": {
         "BRIDGE_URL": "http://127.0.0.1:8791",
         "BRIDGE_TOKEN": "YOUR_TOKEN"
@@ -59,6 +100,9 @@ If your harness supports MCP, register the stdio server in `mcp/`:
   }
 }
 ```
+
+From a clone instead: `"command": "python3", "args":
+["/path/to/agent-inspecto/mcp/server.py"]` with the same env.
 
 Tools include `run_page_js`, `tabs`, `tabs_create`, `netlog`,
 `consolelog`, `cookies`, `storage`, `har`, `snapshot`,
@@ -71,11 +115,12 @@ Tools include `run_page_js`, `tabs`, `tabs_create`, `netlog`,
 export BRIDGE_URL="http://127.0.0.1:8791"
 export BRIDGE_TOKEN="YOUR_TOKEN"
 
-python3 client/bridge.py tabs
-python3 client/bridge.py eval --origin example.com --code "return document.title"
+npx -y agent-inspecto tabs
+npx -y agent-inspecto eval --origin example.com --code "return document.title"
 ```
 
-Exit codes: 0 = ok, 1 = command error, 2 = relay unreachable / 401 /
+From a clone, replace `npx -y agent-inspecto` with
+`python3 client/bridge.py`. Exit codes: 0 = ok, 1 = command error, 2 = relay unreachable / 401 /
 403 / timeout. A 401 means your token is wrong or revoked - stop and
 ask the owner, do not brute-force.
 
@@ -117,18 +162,18 @@ Examples:
 
 ```bash
 # What is open right now?
-python3 client/bridge.py tabs
+npx -y agent-inspecto tabs
 
 # Read something from a logged-in page
 python3 client/bridge.py eval --origin example.com \
   --code "return document.querySelector('h1')?.textContent"
 
 # Call the site's own API with the page's session
-python3 client/bridge.py replay --origin example.com \
+npx -y agent-inspecto replay --origin example.com \
   --url https://example.com/api/me
 
 # Full picture of a tab in one shot
-python3 client/bridge.py pack --origin example.com
+npx -y agent-inspecto pack --origin example.com
 ```
 
 Notes that save debugging time:

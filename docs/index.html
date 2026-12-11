@@ -126,6 +126,27 @@ h2{font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-.02em;font-weight:720}
 .step pre .c{color:var(--faint)}
 .step pre .g{color:var(--accent)}
 
+
+/* for agents */
+.agents{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:stretch}
+.prompt-panel{display:flex;flex-direction:column}
+.prompt-head{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.prompt-head .panel-title{margin-left:0}
+.copy-btn{margin-left:auto;font-family:var(--mono);font-size:.85rem;font-weight:700;background:var(--accent);color:#052e1e;border:1px solid var(--accent);border-radius:8px;padding:8px 16px;cursor:pointer;transition:background .18s ease,transform .18s ease;white-space:nowrap}
+.copy-btn:hover{background:#55e8ab;transform:translateY(-1px)}
+.copy-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.prompt-body{font-family:var(--mono);font-size:.84rem;line-height:1.65;color:#c9d6e0;padding:18px 20px;white-space:pre-wrap;word-break:break-word;flex:1}
+.agent-side{display:flex;flex-direction:column;gap:22px;min-width:0}
+.agent-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
+.agent-card .tag{font-family:var(--mono);font-size:.85rem;color:var(--accent);margin-bottom:12px}
+.agent-card h3{font-size:1.18rem;font-weight:680;margin-bottom:8px;letter-spacing:-.01em}
+.agent-card p{color:var(--muted);font-size:1rem;margin-bottom:14px}
+.agent-card pre{background:#070a0d;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-family:var(--mono);font-size:.84rem;line-height:1.7;color:#c9d6e0;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+.agent-card pre .c{color:var(--faint)}
+.agent-card pre .g{color:var(--accent)}
+.agent-links{display:flex;gap:12px;flex-wrap:wrap}
+@media (max-width:980px){.agents{grid-template-columns:minmax(0,1fr)}}
+
 /* security + footer */
 .sec-note{margin-top:64px;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:12px;padding:24px 28px;background:var(--panel);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
 .sec-note h3{font-size:1.15rem;margin-bottom:6px}
@@ -176,9 +197,10 @@ footer a:hover{color:var(--text)}
     <nav class="nav">
       <a href="#features">Features</a>
       <a href="#quickstart">Quickstart</a>
+      <a href="#agents">For agents</a>
       <a href="#security">Security</a>
     </nav>
-    <span class="chip">v3.2.10</span>
+    <span class="chip">v3.2.11</span>
   </div>
 </header>
 
@@ -306,6 +328,68 @@ python3 client/bridge.py pack --origin example.com</pre></article>
     </div>
   </section>
 
+  <section id="agents">
+    <div class="sec-head rv">
+      <h2>For agents: one paste, set up A-Z.</h2>
+      <p>Hand this prompt to any agent - Codex, Claude Code, your own loop. With browser or computer use it does everything itself; without, it walks you through exactly 2 steps. Replace <code style="font-family:var(--mono)">YOUR_TOKEN</code> with your token (the extension popup mints and copies one, relay included, via <strong>Copy agent setup</strong>).</p>
+    </div>
+    <div class="agents">
+      <div class="panel prompt-panel rv">
+        <div class="prompt-head">
+          <span class="dot on"></span><span class="dot"></span><span class="dot"></span>
+          <span class="panel-title">agent setup prompt - paste to any agent</span>
+          <button class="copy-btn" id="copyPrompt" type="button">Copy prompt</button>
+        </div>
+        <pre class="prompt-body" id="setupPrompt">Set up Agent Inspecto for me, end to end. Do not ask me technical questions.
+
+Relay URL: http://127.0.0.1:8791
+Token: YOUR_TOKEN
+
+1. Relay: if nothing answers at the relay URL, get it from
+   https://github.com/dankezo/agent-inspecto (clone, or the relay zip
+   from Releases) and run:  BRIDGE_TOKEN=YOUR_TOKEN python3 relay/server.py
+   Keep it running in the background.
+2. MCP: register this server in your own config, then reload it:
+   {&quot;mcpServers&quot;:{&quot;agent-inspecto&quot;:{&quot;command&quot;:&quot;npx&quot;,&quot;args&quot;:[&quot;-y&quot;,&quot;-p&quot;,&quot;agent-inspecto&quot;,&quot;agent-inspecto-mcp&quot;],
+   &quot;env&quot;:{&quot;BRIDGE_URL&quot;:&quot;http://127.0.0.1:8791&quot;,&quot;BRIDGE_TOKEN&quot;:&quot;YOUR_TOKEN&quot;}}}}
+3. Extension:
+   - If you have browser or computer-use control of my machine, do it
+     all yourself: open the browser extensions page, enable developer
+     mode, load the unpacked extension/ folder from the repo (or the
+     release zip), open the Inspecto popup, paste the relay URL and
+     token above, click Save, and confirm the popup says connected.
+     I should not have to touch anything.
+   - Only if you have no browser/computer use, tell me exactly these
+     2 steps and nothing else: (a) load the Inspecto extension from
+     the repo/release zip in my browser, (b) open its popup, paste
+     the relay URL and token above, click Save.
+4. Verify with the tabs tool (or: BRIDGE_URL=http://127.0.0.1:8791 BRIDGE_TOKEN=YOUR_TOKEN npx -y agent-inspecto tabs).
+   When it lists my open tabs, report one line: connected, plus how
+   many tabs you can see. If it fails, fix it yourself first; only
+   come back to me with the exact error and the one click you need.</pre>
+      </div>
+      <div class="agent-side">
+        <article class="agent-card rv"><div class="tag">npx - no clone</div><h3>CLI in one command</h3><p>The CLI and MCP server ship on npm. Python 3 on PATH, zero other dependencies.</p>
+          <pre><span class="c"># verify the connection</span>
+BRIDGE_URL=http://127.0.0.1:8791 \
+BRIDGE_TOKEN=<span class="g">YOUR_TOKEN</span> \
+npx -y agent-inspecto tabs</pre></article>
+        <article class="agent-card rv"><div class="tag">MCP config</div><h3>Register the MCP server</h3><p>Any MCP client that launches stdio servers. 22 tools: tabs, page JS, network, console, cookies, storage, replay, pack.</p>
+          <pre>{ "mcpServers": { "agent-inspecto": {
+  "command": "npx",
+  "args": ["-y", "-p", "agent-inspecto",
+           "agent-inspecto-mcp"],
+  "env": { "BRIDGE_URL": "http://127.0.0.1:8791",
+           "BRIDGE_TOKEN": "<span class="g">YOUR_TOKEN</span>" } } } }</pre></article>
+        <article class="agent-card rv"><div class="tag">skill + contract</div><h3>Teach your agent the rules</h3><p>The skill carries the same A-Z setup plus the safety rules: owner tabs only, pause switch, minimum data, audit log.</p>
+          <div class="agent-links">
+            <a class="btn" href="https://github.com/dankezo/agent-inspecto/blob/main/skills/agent-inspecto/SKILL.md">Agent skill</a>
+            <a class="btn" href="https://github.com/dankezo/agent-inspecto/blob/main/AGENTS.md">AGENTS.md</a>
+          </div></article>
+      </div>
+    </div>
+  </section>
+
   <div class="sec-note rv" id="security">
     <div>
       <h3>Full power means full responsibility.</h3>
@@ -317,10 +401,11 @@ python3 client/bridge.py pack --origin example.com</pre></article>
 
 <footer>
   <div class="wrap">
-    <span class="mono">INSPECTO_ v3.2.10 - MIT</span>
+    <span class="mono">INSPECTO_ v3.2.11 - MIT</span>
     <a href="https://github.com/dankezo/agent-inspecto">GitHub</a>
     <a href="#features">Features</a>
     <a href="#quickstart">Quickstart</a>
+    <a href="#agents">For agents</a>
     <span style="margin-left:auto" class="mono">numbers on this page are a live demo simulation</span>
   </div>
 </footer>
@@ -415,7 +500,7 @@ async function runConsole(){
     });
     return;
   }
-  addLine("dim","inspecto relay v3.2.10 - instance A connected - 3 tabs");
+  addLine("dim","inspecto relay v3.2.11 - instance A connected - 3 tabs");
   addLine("","<span class='prompt'>$</span> <span class='cmd'>inspecto rules list</span>");
   addLine("out","2 rules active - block trackers, rewrite /api/debug");
   addLine("","<span class='prompt'>$</span> <span class='cmd'>inspecto har export --tab 2 -o settings.har</span>");
@@ -502,6 +587,32 @@ var io=new IntersectionObserver(function(es){
   es.forEach(function(e){ if(e.isIntersecting){e.target.classList.add("in"); io.unobserve(e.target);} });
 },{threshold:0,rootMargin:'0px 0px -4% 0px'});
 document.querySelectorAll(".rv").forEach(function(el){io.observe(el)});
+
+/* ---------- copy setup prompt ---------- */
+(function(){
+  var btn=$("copyPrompt"), pre=$("setupPrompt");
+  if(!btn||!pre) return;
+  btn.addEventListener("click",function(){
+    var text=pre.textContent;
+    function done(ok){
+      btn.textContent=ok?"Copied - paste to your agent":"Copy blocked - select and Ctrl+C";
+      setTimeout(function(){btn.textContent="Copy prompt"},2400);
+    }
+    function fallback(){
+      var ta=document.createElement("textarea");
+      ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+      document.body.appendChild(ta); ta.select();
+      var ok=false;
+      try{ ok=document.execCommand("copy"); }catch(e){}
+      ta.remove();
+      if(!ok){var r=document.createRange();r.selectNodeContents(pre);var s=getSelection();s.removeAllRanges();s.addRange(r);}
+      done(ok);
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){done(true)},fallback);
+    } else fallback();
+  });
+})();
 
 runConsole();
 })();

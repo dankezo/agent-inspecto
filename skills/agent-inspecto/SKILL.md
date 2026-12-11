@@ -36,23 +36,59 @@ for agents: `AGENTS.md` in that repo.
    the proxy, make sure the task asks for it, and restore what you
    changed when done.
 
-## Setup
+## Setup (agent does it A-Z)
 
-You need two values from the owner - never invent or guess them:
+When the owner asks you to set Inspecto up, run this exact
+procedure - it is the same prompt the extension popup, the project
+Pages site, the README and `AGENTS.md` hand out, word for word
+except the relay URL and token values. Do not ask the owner
+technical questions.
 
-- `BRIDGE_URL` - relay base URL, usually `http://127.0.0.1:8791`
-- `BRIDGE_TOKEN` - your own named token
+```text
+Set up Agent Inspecto for me, end to end. Do not ask me technical questions.
 
-If the relay is not running yet, the owner starts it from a clone of
-the repo and loads the extension unpacked:
+Relay URL: http://127.0.0.1:8791
+Token: YOUR_TOKEN
 
-```bash
-git clone https://github.com/dankezo/agent-inspecto
-cd agent-inspecto/relay
-BRIDGE_TOKEN=$(openssl rand -hex 24) python3 server.py
-# then: chrome://extensions -> Developer mode -> Load unpacked -> extension/
-# click the Inspecto icon, set relay URL + token
+1. Relay: if nothing answers at the relay URL, get it from
+   https://github.com/dankezo/agent-inspecto (clone, or the relay zip
+   from Releases) and run:  BRIDGE_TOKEN=YOUR_TOKEN python3 relay/server.py
+   Keep it running in the background.
+2. MCP: register this server in your own config, then reload it:
+   {"mcpServers":{"agent-inspecto":{"command":"npx","args":["-y","-p","agent-inspecto","agent-inspecto-mcp"],
+   "env":{"BRIDGE_URL":"http://127.0.0.1:8791","BRIDGE_TOKEN":"YOUR_TOKEN"}}}}
+3. Extension:
+   - If you have browser or computer-use control of my machine, do it
+     all yourself: open the browser extensions page, enable developer
+     mode, load the unpacked extension/ folder from the repo (or the
+     release zip), open the Inspecto popup, paste the relay URL and
+     token above, click Save, and confirm the popup says connected.
+     I should not have to touch anything.
+   - Only if you have no browser/computer use, tell me exactly these
+     2 steps and nothing else: (a) load the Inspecto extension from
+     the repo/release zip in my browser, (b) open its popup, paste
+     the relay URL and token above, click Save.
+4. Verify with the tabs tool (or: BRIDGE_URL=http://127.0.0.1:8791 BRIDGE_TOKEN=YOUR_TOKEN npx -y agent-inspecto tabs).
+   When it lists my open tabs, report one line: connected, plus how
+   many tabs you can see. If it fails, fix it yourself first; only
+   come back to me with the exact error and the one click you need.
 ```
+
+Notes on the steps:
+
+- Token: never invent one silently and never guess the owner's.
+  Either the owner pastes the prompt from the popup's **Copy agent
+  setup** button (it already carries their relay URL and token,
+  minting one if needed), or the relay prints a generated token on
+  first start with no `BRIDGE_TOKEN` set and the owner pastes it
+  into the popup. In the template above, replace `YOUR_TOKEN` (and
+  the relay URL, if theirs differs) with those real values.
+- Step 3 is the branch that matters: with browser/computer-use
+  control you load the extension and paste relay/token yourself;
+  without it, the owner gets exactly the 2 steps and nothing else.
+- Step 4 is the proof: no `tabs` listing, no "connected". Report
+  the tab count in one line. On failure, debug relay, token and
+  extension state yourself before asking the owner for one click.
 
 ## Option A: MCP (preferred when your harness supports it)
 

@@ -4,6 +4,15 @@ All notable changes to Agent Inspecto. Versions before the public
 release were developed privately; dates are the original release
 dates.
 
+## 3.2.11 - 2026-12-11
+
+- One canonical agent setup prompt everywhere: Pages "For agents"
+  section with one-tap copy, agent skill A-Z procedure, README and
+  AGENTS.md carry the identical text the popup copies (placeholder
+  relay/token), MCP config and npx verify command included
+- AGENTS.md connecting options now lead with npm (npx CLI + MCP),
+  clone paths kept as the alternative
+
 ## 3.2.10 - 2026-12-11
 
 - Copy agent setup button: one lean prompt with relay + token for

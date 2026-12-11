@@ -8,7 +8,7 @@
 already-logged-in browser.**
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-3.2.10-blue)
+![Version](https://img.shields.io/badge/version-3.2.11-blue)
 ![Chrome](https://img.shields.io/badge/Chrome-supported-brightgreen)
 ![Edge](https://img.shields.io/badge/Edge-supported-brightgreen)
 ![Firefox](https://img.shields.io/badge/Firefox-experimental-yellow)
@@ -123,6 +123,44 @@ the relay, registers the MCP server, and - if it has browser or
 computer-use control - even loads the extension and pastes the
 relay/token itself. You touch nothing. Without computer use it
 walks you through exactly 2 clicks.
+
+No extension yet, or setting up for someone else? Paste this same
+prompt to the agent yourself - replace `YOUR_TOKEN` with a token you
+choose (the popup's **Generate** button mints one) and the relay URL
+if yours differs. This is the identical text the popup copies, and
+the one on the [project Pages site](https://dankezo.github.io/agent-inspecto/#agents)
+and in [AGENTS.md](AGENTS.md) and the
+[agent skill](skills/agent-inspecto/SKILL.md):
+
+```text
+Set up Agent Inspecto for me, end to end. Do not ask me technical questions.
+
+Relay URL: http://127.0.0.1:8791
+Token: YOUR_TOKEN
+
+1. Relay: if nothing answers at the relay URL, get it from
+   https://github.com/dankezo/agent-inspecto (clone, or the relay zip
+   from Releases) and run:  BRIDGE_TOKEN=YOUR_TOKEN python3 relay/server.py
+   Keep it running in the background.
+2. MCP: register this server in your own config, then reload it:
+   {"mcpServers":{"agent-inspecto":{"command":"npx","args":["-y","-p","agent-inspecto","agent-inspecto-mcp"],
+   "env":{"BRIDGE_URL":"http://127.0.0.1:8791","BRIDGE_TOKEN":"YOUR_TOKEN"}}}}
+3. Extension:
+   - If you have browser or computer-use control of my machine, do it
+     all yourself: open the browser extensions page, enable developer
+     mode, load the unpacked extension/ folder from the repo (or the
+     release zip), open the Inspecto popup, paste the relay URL and
+     token above, click Save, and confirm the popup says connected.
+     I should not have to touch anything.
+   - Only if you have no browser/computer use, tell me exactly these
+     2 steps and nothing else: (a) load the Inspecto extension from
+     the repo/release zip in my browser, (b) open its popup, paste
+     the relay URL and token above, click Save.
+4. Verify with the tabs tool (or: BRIDGE_URL=http://127.0.0.1:8791 BRIDGE_TOKEN=YOUR_TOKEN npx -y agent-inspecto tabs).
+   When it lists my open tabs, report one line: connected, plus how
+   many tabs you can see. If it fails, fix it yourself first; only
+   come back to me with the exact error and the one click you need.
+```
 
 You never invent a token. Inspecto mints it for you, and it travels
 one of two ways between your browser and your agent. Pick either.
