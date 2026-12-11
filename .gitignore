@@ -1,0 +1,24 @@
+# Secrets - never commit tokens or local config
+.secrets/
+token*
+*.token
+.env
+*.env
+
+# Build artifacts
+*.zip
+__pycache__/
+*.pyc
+
+# Relay runtime state
+audit.log.jsonl
+*.log
+
+# Local evidence packs and QA captures
+inspecto-pack-*/
+dashboard-qa*.png
+
+# OS and editor noise
+.DS_Store
+node_modules/
+.venv/

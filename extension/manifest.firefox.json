@@ -1,0 +1,43 @@
+{
+ "action": {
+  "default_icon": {
+   "16": "icons/icon16.png",
+   "32": "icons/icon32.png"
+  },
+  "default_popup": "popup.html",
+  "default_title": "Agent Inspecto"
+ },
+ "background": {
+  "scripts": [
+   "background.js"
+  ]
+ },
+ "browser_specific_settings": {
+  "gecko": {
+   "id": "agent-inspecto@example.org",
+   "strict_min_version": "109.0"
+  }
+ },
+ "description": "F12 for agents (Firefox build): run JS, inspect storage, read network/HAR and cookies in your open tabs on behalf of token-authenticated agents via a relay. Capture and interception use the Chromium debugger protocol where available; on Firefox the scripting route is used and those features report themselves unavailable in sysinfo.",
+ "host_permissions": [
+  "<all_urls>"
+ ],
+ "icons": {
+  "128": "icons/icon128.png",
+  "16": "icons/icon16.png",
+  "32": "icons/icon32.png",
+  "48": "icons/icon48.png"
+ },
+ "manifest_version": 3,
+ "name": "Agent Inspecto",
+ "permissions": [
+  "scripting",
+  "storage",
+  "tabs",
+  "alarms",
+  "cookies",
+  "webRequest",
+  "webNavigation"
+ ],
+ "version": "3.2.6"
+}

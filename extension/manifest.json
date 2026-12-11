@@ -1,0 +1,37 @@
+{
+ "action": {
+  "default_icon": {
+   "16": "icons/icon16.png",
+   "32": "icons/icon32.png"
+  },
+  "default_popup": "popup.html",
+  "default_title": "Agent Inspecto"
+ },
+ "background": {
+  "service_worker": "background.js"
+ },
+ "description": "F12 for agents: run JS, inspect storage, capture network/HAR and cookies in your open tabs on behalf of token-authenticated agents via a relay. Any valid token can target any open http/https tab; the owner controls the tokens and a global pause switch in this popup.",
+ "host_permissions": [
+  "<all_urls>"
+ ],
+ "icons": {
+  "128": "icons/icon128.png",
+  "16": "icons/icon16.png",
+  "32": "icons/icon32.png",
+  "48": "icons/icon48.png"
+ },
+ "manifest_version": 3,
+ "name": "Agent Inspecto",
+ "permissions": [
+  "scripting",
+  "debugger",
+  "storage",
+  "tabs",
+  "alarms",
+  "cookies",
+  "proxy",
+  "privacy",
+  "webNavigation"
+ ],
+ "version": "3.2.6"
+}

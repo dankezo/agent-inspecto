@@ -1,0 +1,58 @@
+# Changelog
+
+All notable changes to Agent Inspecto. Versions before the public
+release were developed privately; dates are the original release
+dates.
+
+## 3.2.6 - 2026-12-09
+
+Extension-only release; the relay stays at 3.2.5 and the wire
+protocol is unchanged.
+
+- Fail-safe egress proxy: off by default, cleared on every service
+  worker start, and it turns itself off if its gateway stops
+  answering. The proxy can never hold your browser hostage.
+- `sysinfo` reports the proxy state.
+
+## 3.2.5 - 2026-12-09
+
+- `tabs_create` across relay, extension, CLI (`tabs-create`) and MCP:
+  agents can open a new tab instead of only driving tabs the owner
+  already had open.
+- URL scheme enforced at both ends: only `http://` / `https://`.
+  Origin-scoped tokens are checked against the URL host.
+
+## 3.2.3 - 2026-12-08
+
+- QA-gated hardening: every worker fetch is time-bounded and every
+  command runs under an execution budget, so a half-open connection
+  or a never-resolving page promise cannot freeze the poll loop.
+- Intercept arming no longer races its own placeholder.
+- MCP tool set completed (netlog start/stop, intercept, cookie
+  set/delete, proxy lanes, sessions).
+- `tools/qa_gate.py` release gate: syntax, version alignment,
+  command-type parity across relay/extension/CLI/MCP, fetch timeouts.
+
+## 3.2.0 - 2026-12-08
+
+The all-in-one release.
+
+- `pack`: one-shot evidence pack - netlog with bodies, WebSocket
+  frames, console, storage, cookie metadata, DOM snapshot, egress.
+- `scan`: one-shot recon. `replay`: native in-page fetch replay with
+  method/header/body overrides.
+- `rules`: persistent intercept rules (modify, block, mock,
+  modify-response).
+- Multi-instance routing: commands carry an instance label, the
+  relay routes them to the matching browser; `sessions` lists live
+  instances.
+- Live dashboard: running code on the left, command stream on the
+  right, egress controls in the header.
+
+## 3.0.0
+
+- Renamed from Agent DevTools Bridge to Agent Inspecto.
+- Per-agent named tokens with optional origin scoping, global pause
+  switch, JSONL audit log (payload hashes, never payloads).
+- Capture: network log with bodies, WebSocket frames, console,
+  cookies, storage, HAR export, DOM snapshot.

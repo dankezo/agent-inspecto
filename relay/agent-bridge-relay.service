@@ -1,0 +1,19 @@
+[Unit]
+Description=Agent DevTools Bridge relay
+After=network.target
+
+[Service]
+Type=simple
+# Adjust the user, paths and token for the host this runs on.
+User=YOUR_USER
+WorkingDirectory=/opt/agent-inspecto/relay
+Environment=BRIDGE_PORT=8791
+Environment=BRIDGE_TOKEN=YOUR_TOKEN
+# Or give each agent its own named token instead of the single one above:
+# Environment=BRIDGE_TOKENS=agent-a:TOKEN1,agent-b:TOKEN2
+ExecStart=/usr/bin/python3 /opt/agent-inspecto/relay/server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

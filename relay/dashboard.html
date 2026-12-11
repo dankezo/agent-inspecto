@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Inspecto - Live Console</title>
+<link rel="icon" type="image/png" href="/bridge/icon.png">
+<style>
+  :root{
+    --bg:#070c17; --panel:#0a101f; --panel2:#0c1428; --line:#1c2a4a;
+    --text:#e8eefc; --muted:#8fa3c8; --cyan:#38e0ff; --green:#34d399;
+    --red:#fb7185; --amber:#fbbf24; --violet:#a78bfa;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{ margin:0; background:var(--bg); color:var(--text); overflow:hidden;
+        font-family:system-ui,-apple-system,"Segoe UI",sans-serif; font-size:14px; }
+  .app{ height:100vh; display:grid; grid-template-rows:54px 1fr; }
+  header{ display:flex; align-items:center; gap:14px; padding:0 14px;
+          background:var(--panel); border-bottom:1px solid var(--line); min-width:0; }
+  .brand{ display:flex; align-items:center; gap:9px; font-weight:800; font-size:16px; white-space:nowrap; }
+  .brand img{ width:30px; height:30px; border-radius:8px; }
+  .brand span{ color:var(--cyan); }
+  .live-dot{ width:9px; height:9px; border-radius:50%; background:#5b6f96; flex:none; }
+  .live-dot.on{ background:var(--green); animation:pulse 1.6s infinite; }
+  @keyframes pulse{ 0%{ box-shadow:0 0 0 0 rgba(52,211,153,.5);} 70%{ box-shadow:0 0 0 8px rgba(52,211,153,0);} 100%{ box-shadow:0 0 0 0 rgba(52,211,153,0);} }
+  .conn{ color:var(--muted); font-size:12px; white-space:nowrap; }
+  .chips{ display:flex; gap:6px; margin-left:auto; align-items:center; min-width:0; overflow:hidden; }
+  .chip{ font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; color:#a5b8dd;
+         background:var(--panel2); border:1px solid var(--line); border-radius:999px;
+         padding:3px 9px; white-space:nowrap; }
+  .chip b{ color:var(--text); }
+  .chip.ok b{ color:var(--green); } .chip.bad b{ color:var(--red); }
+  .chip.lane b{ color:var(--amber); }
+  .hbtn{ cursor:pointer; border:1px solid var(--line); background:var(--panel2); color:var(--text);
+         border-radius:8px; padding:5px 10px; font-size:12px; white-space:nowrap; }
+  .hbtn:hover{ border-color:var(--cyan); }
+  .hbtn.warn:hover{ border-color:var(--red); color:var(--red); }
+  main{ display:grid; grid-template-columns:minmax(0,1fr) 372px; min-height:0; }
+  .stage{ display:grid; grid-template-rows:auto 1fr auto; min-width:0; min-height:0;
+          border-right:1px solid var(--line); background:
+          radial-gradient(900px 400px at 20% -10%, rgba(56,224,255,.07), transparent 60%), var(--panel); }
+  .stage-head{ display:flex; align-items:center; gap:10px; padding:12px 16px 8px; min-width:0; }
+  .stage-title{ font-size:12px; letter-spacing:1.6px; text-transform:uppercase; color:var(--muted); white-space:nowrap; }
+  .now{ font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; color:var(--text);
+        overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .now .type{ color:var(--cyan); font-weight:700; }
+  .badge{ font-size:10.5px; font-weight:700; letter-spacing:.4px; border-radius:5px; padding:2px 7px; white-space:nowrap; }
+  .badge.run{ background:rgba(251,191,36,.15); color:var(--amber); border:1px solid rgba(251,191,36,.4); }
+  .badge.ok{ background:rgba(52,211,153,.13); color:var(--green); border:1px solid rgba(52,211,153,.4); }
+  .badge.fail{ background:rgba(251,113,133,.13); color:var(--red); border:1px solid rgba(251,113,133,.4); }
+  .badge.inst{ background:rgba(167,139,250,.13); color:var(--violet); border:1px solid rgba(167,139,250,.4); }
+  .codewrap{ position:relative; margin:4px 16px 10px; border:1px solid var(--line); border-radius:12px;
+             background:#05080f; overflow:hidden; min-height:0; }
+  .codewrap::after{ content:""; position:absolute; left:0; right:0; top:0; height:52px;
+             background:linear-gradient(180deg, rgba(56,224,255,.05), transparent);
+             pointer-events:none; }
+  .code{ height:100%; overflow:auto; padding:12px 0; font-family:ui-monospace,Menlo,Consolas,monospace;
+         font-size:13.5px; line-height:1.55; }
+  .code .row{ display:flex; }
+  .code.fresh .row{ animation:linein .25s both; }
+  @keyframes linein{ from{ opacity:0; transform:translateX(-6px);} to{ opacity:1; transform:none;} }
+  .code .ln{ width:44px; flex:none; text-align:right; padding-right:12px; color:#3d5178; user-select:none; }
+  .code .lc{ white-space:pre; color:#d7e3ff; padding-right:16px; }
+  .stage-result{ margin:0 16px 14px; border:1px solid var(--line); border-radius:12px; background:var(--panel2);
+                 padding:10px 12px; min-height:150px; max-height:40vh; overflow:auto; }
+  .stage-result .lbl{ font-size:11px; letter-spacing:1.4px; text-transform:uppercase; color:var(--muted);
+                      margin-bottom:5px; display:flex; align-items:center; gap:8px; }
+  .stage-result .lbl button{ margin-left:auto; font:inherit; letter-spacing:.4px; text-transform:none;
+                             background:var(--panel); color:var(--cyan); border:1px solid var(--line);
+                             border-radius:6px; padding:2px 10px; cursor:pointer; }
+  .stage-result pre{ margin:0; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;
+                     white-space:pre-wrap; word-break:break-word; color:#b9cdf5; }
+  body.result-big .stage-result{ max-height:68vh; }
+  body.result-big .codewrap{ min-height:110px; }
+  .stage-empty{ padding:34px 22px; color:var(--muted); font-size:15px; line-height:1.6; }
+  .stream{ display:grid; grid-template-rows:auto 1fr; min-height:0; background:var(--panel); }
+  .stream-head{ padding:12px 14px 8px; display:flex; align-items:center; gap:8px; }
+  .stream-head .t{ font-size:12px; letter-spacing:1.6px; text-transform:uppercase; color:var(--muted); }
+  .stream-head .n{ font-family:ui-monospace,monospace; font-size:12px; color:var(--cyan); }
+  .flow{ position:relative; overflow:hidden; padding:2px 10px 10px;
+         -webkit-mask-image:linear-gradient(180deg,#000 88%,transparent);
+                 mask-image:linear-gradient(180deg,#000 88%,transparent); }
+  .item{ border:1px solid var(--line); background:var(--panel2); border-radius:10px;
+         padding:8px 10px; margin-bottom:8px; cursor:pointer; }
+  .item.new{ animation:drop .35s ease-out both; }
+  .item:hover{ border-color:var(--cyan); }
+  .item.sel{ border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan) inset; }
+  @keyframes drop{ from{ opacity:0; transform:translateY(-6px);} to{ opacity:1; transform:none;} }
+  .item .r1{ display:flex; align-items:center; gap:7px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
+  .item .time{ color:#5f76a3; }
+  .item .type{ color:var(--cyan); font-weight:700; }
+  .item .dur{ margin-left:auto; color:var(--muted); }
+  .item .r2{ margin-top:3px; font-size:11.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dot{ width:8px; height:8px; border-radius:50%; flex:none; }
+  .dot.q{ background:var(--amber); }
+  .dot.ok{ background:var(--green); } .dot.fail{ background:var(--red); }
+  .mini{ font-size:10px; border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--violet); }
+  .mini.lane{ color:var(--amber); }
+  .gate{ position:fixed; inset:0; background:rgba(4,7,14,.9); display:none; place-items:center; z-index:50; }
+  .gate.show{ display:grid; }
+  .gate .card{ width:min(480px,92vw); background:var(--panel); border:1px solid var(--line);
+               border-radius:16px; padding:26px; }
+  .gate h2{ margin:0 0 6px; font-size:19px; } .gate h2 span{ color:var(--cyan); }
+  .gate p{ color:var(--muted); line-height:1.55; margin:6px 0 14px; font-size:13px; }
+  .gate input{ width:100%; padding:11px 12px; border-radius:9px; border:1px solid var(--line);
+               background:var(--panel2); color:var(--text); font-size:14px; }
+  .gate button{ margin-top:12px; width:100%; padding:11px; border:0; border-radius:9px; cursor:pointer;
+                background:var(--cyan); color:#04222e; font-weight:800; font-size:14px; }
+  @media (max-width:900px){
+    main{ grid-template-columns:1fr; grid-template-rows:minmax(0,1.25fr) minmax(0,1fr); }
+    .stage{ border-right:0; border-bottom:1px solid var(--line); }
+    .chips .hideable{ display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><img src="/bridge/icon.png" alt=""><div>Agent <span>Inspecto</span></div></div>
+    <div class="live-dot" id="liveDot"></div>
+    <div class="conn" id="connText">not connected</div>
+    <div class="chips">
+      <div class="chip hideable" id="chipStack">stack: <b>-</b></div>
+      <div class="chip" id="chipTotal">run <b>0</b></div>
+      <div class="chip ok" id="chipOk">ok <b>0</b></div>
+      <div class="chip bad" id="chipFail">fail <b>0</b></div>
+      <div class="chip" id="chipQueue">queue <b>0</b></div>
+      <div class="chip lane" id="chipLane">egress <b>direct</b></div>
+      <button class="hbtn" id="btnLaneVm" title="Route the browser through the gateway exit node">Exit: Gateway</button>
+      <button class="hbtn" id="btnLaneDirect" title="Selector to direct (still via local gateway)">Exit: Direct</button>
+      <button class="hbtn warn" id="btnProxyOff" title="Turn the Inspecto proxy off">Proxy off</button>
+      <button class="hbtn" id="btnEgress" title="Measure the browser egress IP now">Check IP</button>
+    </div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="stage-head">
+        <div class="stage-title">Live code</div>
+        <div class="now" id="nowLine">waiting for the first command...</div>
+        <div id="nowBadges"></div>
+      </div>
+      <div class="codewrap"><div class="code" id="codeBox">
+        <div class="stage-empty">Nothing yet. When an agent sends a command, the exact code it runs
+        appears here line by line - no scrolling, it just flows.</div>
+      </div></div>
+      <div class="stage-result">
+        <div class="lbl">Result <button id="btnResultSize" type="button">Expand</button></div>
+        <pre id="resultBox">-</pre>
+      </div>
+    </section>
+    <aside class="stream">
+      <div class="stream-head"><div class="t">Command stream</div><div class="n" id="streamCount"></div></div>
+      <div class="flow" id="flow"></div>
+    </aside>
+  </main>
+</div>
+<div class="gate" id="gate">
+  <div class="card">
+    <h2>Agent <span>Inspecto</span> - Live Console</h2>
+    <p>A token is required to view the live feed. The token is kept only in this
+       browser session and is sent nowhere else.</p>
+    <input type="password" id="gateToken" placeholder="Paste the bridge token here" autocomplete="off">
+    <button id="gateBtn">Open console</button>
+  </div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem("inspectoDashToken") || "";
+let items = [];
+let stageId = null;
+let selectedId = null;
+let lastEgressIp = null;
+const seenIds = new Set();
+let flowSig = "";
+let stageKey = "";
+
+function esc(t){ return String(t ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+
+function displayCode(it){
+  if (it.type === "eval" && it.code) return it.code;
+  const p = it.params && Object.keys(it.params).length ? JSON.stringify(it.params, null, 2) : "";
+  return "// " + it.type + (it.originPattern ? "  ->  " + it.originPattern : "") + (p ? "\n" + p : "");
+}
+
+function renderStage(it, fresh){
+  if (!it) return;
+  const key = it.id + "|" + it.status + "|" + it.ok + "|" + (it.durationMs ?? "");
+  if (key === stageKey) return;
+  stageKey = key;
+  stageId = it.id;
+  $("codeBox").classList.toggle("fresh", Boolean(fresh));
+  const badges = [];
+  if (it.status !== "done") badges.push('<span class="badge run">RUNNING</span>');
+  else if (it.ok) badges.push('<span class="badge ok">DONE ' + (it.durationMs ?? "-") + ' ms</span>');
+  else badges.push('<span class="badge fail">FAILED</span>');
+  if (it.instance) badges.push('<span class="badge inst">' + esc(it.instance) + '</span>');
+  $("nowBadges").innerHTML = badges.join(" ");
+  $("nowLine").innerHTML = '<span class="type">' + esc(it.type) + '</span>  ' +
+    esc(it.originPattern || (it.tab && it.tab.url) || "") + '  ·  ' + esc(it.agent || "");
+  const lines = displayCode(it).split("\n");
+  $("codeBox").innerHTML = lines.map((l, i) =>
+    '<div class="row" style="animation-delay:' + Math.min(i * 28, 700) + 'ms">' +
+    '<div class="ln">' + (i + 1) + '</div><div class="lc">' + (esc(l) || " ") + '</div></div>').join("");
+  $("codeBox").scrollTop = 0;
+  $("resultBox").textContent = it.status !== "done" ? "running..."
+    : (it.ok ? (it.resultPreview || "(no result)") : ("ERROR: " + (it.error || "unknown")));
+}
+
+function renderFlow(){
+  const sig = items.map((i) => i.id + i.status + (i.durationMs ?? "")).join(",");
+  if (sig === flowSig) return;
+  flowSig = sig;
+  const flow = $("flow");
+  const show = items.slice(0, 30);
+  $("streamCount").textContent = items.length ? items.length + " total" : "";
+  flow.innerHTML = show.map((it) => {
+    const dot = it.status !== "done" ? "q" : (it.ok ? "ok" : "fail");
+    const lane = it.lane ? '<span class="mini lane">' + esc(it.lane) + '</span>' : "";
+    const inst = it.instance ? '<span class="mini">' + esc(it.instance) + '</span>' : "";
+    const isNew = !seenIds.has(it.id);
+    return '<div class="item' + (isNew ? " new" : "") + (it.id === (selectedId || stageId) ? " sel" : "") + '" data-id="' + it.id + '">' +
+      '<div class="r1"><span class="dot ' + dot + '"></span>' +
+      '<span class="time">' + esc((it.ts || "").slice(11, 19)) + '</span>' +
+      '<span class="type">' + esc(it.type) + '</span>' + inst + lane +
+      '<span class="dur">' + (it.status === "done" ? (it.durationMs ?? "-") + "ms" : "queued") + '</span></div>' +
+      '<div class="r2">' + esc(it.originPattern || (it.tab && it.tab.url) || it.agent || "") + '</div></div>';
+  }).join("");
+  show.forEach((it) => seenIds.add(it.id));
+  flow.querySelectorAll(".item").forEach((el) => {
+    el.addEventListener("click", () => {
+      selectedId = el.getAttribute("data-id");
+      const it = items.find((x) => x.id === selectedId);
+      if (it) { stageKey = ""; renderStage(it, false); }
+      flowSig = ""; renderFlow();
+    });
+  });
+}
+
+async function postCmd(type, params){
+  await fetch("/bridge/cmd", { method: "POST",
+    headers: { "Content-Type": "application/json", "X-Bridge-Token": token },
+    body: JSON.stringify({ type, params: params || {} }) });
+}
+
+async function refresh(){
+  try {
+    const res = await fetch("/bridge/feed", { headers: { "X-Bridge-Token": token } });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    $("liveDot").className = "live-dot on";
+    $("connText").textContent = "live - relay v" + data.version;
+    $("chipTotal").innerHTML = "run <b>" + data.stats.done + "</b>";
+    $("chipOk").innerHTML = "ok <b>" + data.stats.ok + "</b>";
+    $("chipFail").innerHTML = "fail <b>" + data.stats.failed + "</b>";
+    $("chipQueue").innerHTML = "queue <b>" + data.queued + "</b>";
+    items = data.items || [];
+    for (const it of items) {
+      if (it.type === "egress" && it.ok && it.resultPreview) {
+        try { const r = JSON.parse(it.resultPreview); if (r.ip) lastEgressIp = r.ip; } catch {}
+        break;
+      }
+    }
+    const laneItem = items.find((i) => i.lane || i.proxyMode);
+    if (laneItem) {
+      $("chipLane").innerHTML = "egress <b>" +
+        esc(laneItem.proxyMode === "pac_script" ? (laneItem.lane || "gateway") : "direct") +
+        (lastEgressIp ? " · " + esc(lastEgressIp) : "") + "</b>";
+    } else if (lastEgressIp) {
+      $("chipLane").innerHTML = "egress <b>" + esc(lastEgressIp) + "</b>";
+    }
+    const pinned = selectedId ? items.find((i) => i.id === selectedId) : null;
+    const stageItem = pinned || items[0];
+    if (stageItem) renderStage(stageItem, stageItem.id !== stageId);
+    renderFlow();
+  } catch (e) {
+    $("liveDot").className = "live-dot";
+    $("connText").textContent = "disconnected (" + e.message + ") - check the token";
+  }
+}
+
+let liveSession = null;
+async function refreshSessions(){
+  try {
+    const res = await fetch("/bridge/sessions", { headers: { "X-Bridge-Token": token } });
+    if (!res.ok) return;
+    const d = await res.json();
+    liveSession = (d.instances || [])[0] || null;
+  } catch {}
+}
+setInterval(refreshSessions, 3000);
+setInterval(() => {
+  const it = items.find((i) => i.type === "sysinfo" && i.ok && i.resultPreview);
+  let browserPart = "";
+  if (it) {
+    try {
+      const r = JSON.parse(it.resultPreview);
+      browserPart = r.browser + " " + (r.browserVersion || "") + " · " + r.engine;
+    } catch {}
+  }
+  if (liveSession) {
+    const age = liveSession.ageSeconds;
+    const stale = age > 90;
+    $("chipStack").innerHTML = "stack: <b>" + esc(browserPart || "extension") +
+      " · ext v" + esc(liveSession.version || "?") + " · " + esc(liveSession.instance) +
+      (stale ? " · NOT POLLING (" + age + "s)" : " · live") + "</b>";
+    $("chipStack").style.borderColor = stale ? "var(--red)" : "";
+  } else if (browserPart) {
+    $("chipStack").innerHTML = "stack: <b>" + esc(browserPart) + "</b>";
+  }
+}, 2000);
+
+$("btnLaneVm").addEventListener("click", () => postCmd("proxy", { action: "lane", lane: "gateway" }));
+$("btnLaneDirect").addEventListener("click", () => postCmd("proxy", { action: "lane", lane: "direct" }));
+$("btnProxyOff").addEventListener("click", () => postCmd("proxy", { action: "off" }));
+$("btnEgress").addEventListener("click", () => postCmd("egress", {}));
+$("btnResultSize").addEventListener("click", () => {
+  const big = document.body.classList.toggle("result-big");
+  $("btnResultSize").textContent = big ? "Collapse" : "Expand";
+});
+
+function start(){
+  if (!token) { $("gate").classList.add("show"); return; }
+  $("gate").classList.remove("show");
+  refresh();
+  refreshSessions();
+  postCmd("sysinfo", {});
+  setInterval(refresh, 1200);
+}
+$("gateBtn").addEventListener("click", () => {
+  token = $("gateToken").value.trim();
+  if (!token) return;
+  sessionStorage.setItem("inspectoDashToken", token);
+  start();
+});
+$("gateToken").addEventListener("keydown", (e) => { if (e.key === "Enter") $("gateBtn").click(); });
+start();
+</script>
+</body>
+</html>

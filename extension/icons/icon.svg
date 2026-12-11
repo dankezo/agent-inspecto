@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="iris" cx="42%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#86efac"/>
+      <stop offset="45%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141a20"/>
+      <stop offset="100%" stop-color="#0a0d10"/>
+    </linearGradient>
+    <clipPath id="eyeclip">
+      <path d="M 44 256 Q 256 56 468 256 Q 256 456 44 256 Z"/>
+    </clipPath>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="none" stroke="#2a333d" stroke-width="4"/>
+  <!-- sclera -->
+  <path d="M 44 256 Q 256 56 468 256 Q 256 456 44 256 Z" fill="#eef2f4"/>
+  <!-- iris + pupil, clipped by eye shape -->
+  <g clip-path="url(#eyeclip)">
+    <circle cx="256" cy="256" r="98" fill="url(#iris)"/>
+    <circle cx="256" cy="256" r="98" fill="none" stroke="#14532d" stroke-width="6"/>
+    <circle cx="256" cy="256" r="44" fill="#0a0d10"/>
+    <circle cx="228" cy="222" r="20" fill="#ffffff" opacity="0.95"/>
+    <circle cx="282" cy="288" r="9" fill="#ffffff" opacity="0.55"/>
+  </g>
+  <!-- eyelid outline -->
+  <path d="M 44 256 Q 256 56 468 256 Q 256 456 44 256 Z" fill="none" stroke="#0a0d10" stroke-width="10" stroke-linejoin="round"/>
+</svg>

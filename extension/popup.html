@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Inspecto</title>
+<style>
+  :root{ --line:#1c2a4a; --muted:#8fa3c8; }
+  body { font-family: system-ui, sans-serif; width: 360px; margin: 0; padding: 16px; font-size: 13px; color: #e8eefc; background: #0a101f; }
+  .brand { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+  .brand img { width:38px; height:38px; border-radius:9px; }
+  h1 { font-size: 17px; margin: 0; }
+  h1 span { color:#38e0ff; }
+  .tag { color: var(--muted); font-size: 12px; margin: 2px 0 10px; }
+  .stack { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; color:#a5b8dd;
+           background:#0c1326; border:1px solid var(--line); border-radius:8px; padding:7px 9px; margin-bottom:10px; word-break:break-word; }
+  label.field { display: block; margin: 9px 0 3px; font-weight: 600; color:#c9d7f2; }
+  input[type="text"], input[type="password"] { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius:8px;
+    border:1px solid var(--line); background:#0c1326; color:#e8eefc; }
+  button { margin-top: 10px; padding: 7px 14px; cursor: pointer; border-radius:8px; border:1px solid var(--line);
+    background:#0c1326; color:#e8eefc; }
+  button.primary { background:#38e0ff; border-color:#38e0ff; color:#04222e; font-weight:700; }
+  .status { margin: 10px 0; padding: 7px 9px; background: #0c1326; border:1px solid var(--line); border-radius: 8px; word-break: break-word; }
+  .status .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#5b6f96; margin-right:6px; }
+  .status.on .dot { background:#34d399; }
+  .proxybox { margin: 12px 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #0c1326; }
+  .proxybox .pstate { font-weight: 700; color: #c9d7f2; word-break: break-word; }
+  .proxybox .pfail { margin-top: 6px; font-size: 12px; color: #d8c49a; word-break: break-word; }
+  button.danger { background:#7f1d2d; border-color:#b91c1c; color:#ffe4e6; font-weight:700; }
+  .pause { margin: 12px 0; padding: 10px; border: 1px solid #7f1d2d; border-radius: 8px; background: #1c0d18; }
+  .pause label { font-weight: 700; color: #fda4af; }
+  .warn { color: #d8c49a; background: #191204; border:1px solid #57451a; padding: 7px 9px; border-radius: 8px; }
+  .lastevent { font-size: 12px; color: #a5b8dd; word-break: break-word; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  h2 { font-size: 12px; margin: 14px 0 5px; text-transform:uppercase; letter-spacing:1.1px; color: var(--muted); }
+  a.dash { display:block; text-align:center; margin-top:12px; padding:9px; border-radius:8px; background:#12203f;
+    border:1px solid var(--line); color:#38e0ff; text-decoration:none; font-weight:600; }
+  a.dash:hover { border-color:#38e0ff; }
+</style>
+</head>
+<body>
+  <div class="brand">
+    <img src="icons/icon48.png" alt="">
+    <div>
+      <h1>Agent <span>Inspecto</span></h1>
+      <div class="tag" style="margin:0">F12 for agents - v3.2.6</div>
+    </div>
+  </div>
+  <div class="stack" id="stackLine">stack: detecting...</div>
+
+  <label class="field" for="relayUrl">Relay URL</label>
+  <input type="text" id="relayUrl" placeholder="http://127.0.0.1:8791">
+  <label class="field" for="token">Token</label>
+  <input type="password" id="token" placeholder="BRIDGE_TOKEN">
+  <button id="save" class="primary">Save</button>
+
+  <label class="field" for="instance">Instance label (A/B testing)</label>
+  <input type="text" id="instance" placeholder="main - set to B in a second browser profile">
+  <label style="display:block;margin-top:9px;font-weight:600;color:#c9d7f2"><input type="checkbox" id="autoCapture"> Auto-capture traffic on every page load</label>
+  <button id="saveInstance">Save instance settings</button>
+
+  <div class="status" id="status"><span class="dot"></span>Relay: unknown</div>
+
+  <div class="proxybox">
+    <div class="pstate" id="proxyState">Proxy: unknown</div>
+    <div class="pfail" id="proxyFailsafe"></div>
+    <button id="proxyOff" class="danger">Turn proxy OFF</button>
+    <div style="margin-top:6px;font-size:12px;color:var(--muted)">Clears the browser proxy settings immediately and stands the worker down. The proxy also turns itself off if the gateway stops answering.</div>
+  </div>
+
+  <div class="pause">
+    <label><input type="checkbox" id="paused"> PAUSE Inspecto</label>
+    <div id="pauseState" style="margin-top:4px">State: running. Any agent with a valid token can run code in any open tab.</div>
+  </div>
+
+  <p class="warn">Trust model: there is no per-site gate. Any holder of a valid token can run JavaScript in any open http/https tab. You control the tokens and this pause switch.</p>
+
+  <a class="dash" id="dashLink" href="#" target="_blank" rel="noopener">Open Live Console (dashboard)</a>
+
+  <h2>Last command</h2>
+  <div class="lastevent" id="lastEvent">None yet.</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
