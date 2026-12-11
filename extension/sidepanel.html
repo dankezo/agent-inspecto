@@ -80,30 +80,31 @@
     <p class="brand">Agent Inspecto</p>
     <h1>Live agent view</h1>
     <div class="eye-wrap">
-      <div class="eye" id="eye"><div class="sclera">
+      <div class="eye" id="eye" data-tip="Bright while your agent runs, drooping when paused"><div class="sclera">
         <div class="iris" id="iris"><div class="pupil"></div><div class="glint"></div></div>
         <div class="lid"></div>
       </div></div>
     </div>
-    <p class="status" id="status"><span class="dot"></span><span id="statusText">waiting for agent</span></p>
+    <p class="status" id="status" data-tip="What your agent is doing right now"><span class="dot"></span><span id="statusText">waiting for agent</span></p>
   </header>
 
   <section class="stats">
-    <div class="stat"><b id="stCount">0</b><span>commands</span></div>
-    <div class="stat"><b id="stAvg">-</b><span>avg latency</span></div>
-    <div class="stat"><b id="stErrors">0</b><span>errors</span></div>
+    <div class="stat" data-tip="Commands run in this browser session"><b id="stCount">0</b><span>commands</span></div>
+    <div class="stat" data-tip="Average time from command to result"><b id="stAvg">-</b><span>avg latency</span></div>
+    <div class="stat" data-tip="Commands that came back with an error"><b id="stErrors">0</b><span>errors</span></div>
   </section>
   <p class="meta-line" id="metaLine"></p>
-  <div class="spark-wrap"><canvas id="spark" width="640" height="72"></canvas>
+  <div class="spark-wrap"><canvas id="spark" width="640" height="72" data-tip="Latency of the last commands - spikes mean slow pages"></canvas>
     <p class="spark-label" id="sparkLabel"></p></div>
 
-  <p class="log-head"><span>Live commands</span><span id="logCount"></span></p>
+  <p class="log-head" data-tip="Every command as it lands, newest first"><span>Live commands</span><span id="logCount"></span></p>
   <section class="log" id="log"></section>
 
-  <footer><a id="dashLink" href="#" target="_blank" rel="noopener">Live Console</a> -
-    <a href="https://github.com/dankezo/agent-inspecto" target="_blank" rel="noreferrer">GitHub</a>
+  <footer><a id="dashLink" href="#" target="_blank" rel="noopener" data-tip="Full dashboard: every command, latency and error">Live Console</a> -
+    <a href="https://github.com/dankezo/agent-inspecto" target="_blank" rel="noreferrer" data-tip="Source, docs and releases on GitHub">GitHub</a>
   </footer>
   <script src="eye.js"></script>
   <script src="sidepanel.js"></script>
+  <script src="tooltip.js"></script>
 </body>
 </html>

@@ -99,30 +99,30 @@
   </div>
 
   <div class="actions">
-    <button id="openSidebar" class="primary">Open sidebar</button>
-    <a class="dash" id="dashLink" href="#" target="_blank" rel="noopener">Live Console</a>
+    <button id="openSidebar" class="primary" data-tip="Live panel: watch your agent work in real time">Open sidebar</button>
+    <a class="dash" id="dashLink" href="#" target="_blank" rel="noopener" data-tip="Full dashboard: every command, latency and error">Live Console</a>
   </div>
 
-  <div class="status" id="status"><span class="dot"></span><span id="statusText">Relay: unknown</span></div>
+  <div class="status" id="status" data-tip="Relay connection state, updated live"><span class="dot"></span><span id="statusText">Relay: unknown</span></div>
 
   <div class="row">
     <label for="relayUrl">Relay</label>
-    <input type="text" id="relayUrl" placeholder="http://127.0.0.1:8791">
+    <input type="text" id="relayUrl" placeholder="http://127.0.0.1:8791" data-tip="Where the relay runs - on this machine by default">
   </div>
   <div class="row">
     <label for="token">Token</label>
-    <input type="password" id="token" placeholder="Paste a token, or generate one">
+    <input type="password" id="token" placeholder="Paste a token, or generate one" data-tip="Shared secret between this extension, the relay and your agent">
   </div>
   <div class="tokenrow">
     <span class="hint">Generate here and copy it into your agent, or paste the token your relay printed.</span>
-    <button id="genToken" type="button">Generate</button>
-    <button id="copyToken" type="button">Copy</button>
+    <button id="genToken" type="button" data-tip="Mint a fresh token here - saved instantly, then copy it into your agent">Generate</button>
+    <button id="copyToken" type="button" data-tip="Copy the token to paste into your agent config">Copy</button>
   </div>
   <div class="subrow">
     <span class="inst"><label for="instance">Instance</label>
-      <input type="text" id="instance" placeholder="main"></span>
-    <label><input type="checkbox" id="autoCapture"> Auto-capture</label>
-    <button id="save" class="primary save">Save</button>
+      <input type="text" id="instance" placeholder="main" data-tip="Name this browser so agents can target it (A/B testing)"></span>
+    <label data-tip="Record traffic on every page load, so your agent can read it back later"><input type="checkbox" id="autoCapture"> Auto-capture</label>
+    <button id="save" class="primary save" data-tip="Save relay, token, instance and capture settings">Save</button>
   </div>
 
   <div class="bar">
@@ -130,22 +130,23 @@
       <span class="pstate" id="proxyState">Proxy: unknown</span>
       <div class="pfail" id="proxyFailsafe"></div>
     </div>
-    <button id="proxyOff" class="danger">Turn proxy OFF</button>
+    <button id="proxyOff" class="danger" data-tip="Emergency brake: clear the proxy now, browser goes direct">Turn proxy OFF</button>
   </div>
 
   <div class="bar pause">
-    <label><input type="checkbox" id="paused"> PAUSE</label>
+    <label data-tip="Stop every agent command instantly - your kill switch"><input type="checkbox" id="paused"> PAUSE</label>
     <span class="grow" id="pauseState">Running. Any agent with a valid token can run code in any open tab.</span>
   </div>
 
-  <div class="lastevent" id="lastEventWrap"><b>last</b> <span id="lastEvent">None yet.</span></div>
+  <div class="lastevent" id="lastEventWrap" data-tip="The most recent command your agent ran"><b>last</b> <span id="lastEvent">None yet.</span></div>
 
   <details>
-    <summary>Trust model and proxy fail-safe</summary>
+    <summary data-tip="Who can do what with a token, and the proxy safety net">Trust model and proxy fail-safe</summary>
     <p>There is no per-site gate. Any holder of a valid token can run JavaScript in any open http/https tab. You control the tokens and the pause switch above.</p>
     <p>Turn proxy OFF clears the browser proxy settings immediately and stands the worker down. The proxy also turns itself off if the gateway stops answering.</p>
   </details>
 
   <script src="popup.js"></script>
+  <script src="tooltip.js"></script>
 </body>
 </html>
