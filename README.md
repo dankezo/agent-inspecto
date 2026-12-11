@@ -139,6 +139,14 @@ python3 client/bridge.py eval --origin example.com \
 python3 client/bridge.py pack --origin example.com
 ```
 
+No clone on the agent side? The CLI and MCP server are on npm
+(Python 3 still required on PATH, zero other dependencies):
+
+```bash
+npx -y agent-inspecto tabs
+npx -y agent-inspecto pack --origin example.com
+```
+
 ## Examples
 
 ```bash
@@ -164,14 +172,15 @@ Inspecto is agent-agnostic. The contract for agents lives in
 
 ### MCP
 
-Any MCP client that launches stdio servers can use `mcp/server.py`:
+Any MCP client that launches stdio servers can use the MCP server,
+straight from npm:
 
 ```json
 {
   "mcpServers": {
     "agent-inspecto": {
-      "command": "python3",
-      "args": ["/path/to/agent-inspecto/mcp/server.py"],
+      "command": "npx",
+      "args": ["-y", "-p", "agent-inspecto", "agent-inspecto-mcp"],
       "env": {
         "BRIDGE_URL": "http://127.0.0.1:8791",
         "BRIDGE_TOKEN": "YOUR_TOKEN"
@@ -180,6 +189,11 @@ Any MCP client that launches stdio servers can use `mcp/server.py`:
   }
 }
 ```
+
+From a clone instead: `"command": "python3", "args":
+["/path/to/agent-inspecto/mcp/server.py"]` with the same env.
+Registry metadata lives in [`server.json`](server.json); agent skill
+in [`skills/agent-inspecto/SKILL.md`](skills/agent-inspecto/SKILL.md).
 
 22 tools: `run_page_js`, `tabs`, `tabs_create`, `netlog`,
 `netlog_start`, `netlog_stop`, `consolelog`, `cookies`, `cookie_set`,
