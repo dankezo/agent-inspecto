@@ -296,6 +296,16 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Token handoff via URL fragment (#token=...): fragments are never
+// sent to the server, so the token stays out of logs and referrers.
+// Read it once, keep it in sessionStorage, scrub the address bar.
+(function () {
+  const m = location.hash.match(/[#&]token=([^&]+)/);
+  if (m) {
+    try { sessionStorage.setItem("inspectoDashToken", decodeURIComponent(m[1])); } catch {}
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+})();
 let token = sessionStorage.getItem("inspectoDashToken") || "";
 let items = [], stageId = null, selectedId = null, lastEgressIp = null;
 let instances = [], connected = false, queuedNow = 0;

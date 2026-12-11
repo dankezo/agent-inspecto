@@ -149,6 +149,71 @@ $("copyToken").addEventListener("click", async () => {
 });
 
 
+// Copy agent setup: one lean prompt the user pastes to any agent.
+// It carries the current relay + token (minting one first if the
+// field is empty) so the agent can do everything itself; the user
+// never has to understand the plumbing.
+function agentSetupPrompt(relayUrl, token) {
+  return [
+    "Set up Agent Inspecto for me, end to end. Do not ask me technical questions.",
+    "",
+    "Relay URL: " + relayUrl,
+    "Token: " + token,
+    "",
+    "1. Relay: if nothing answers at the relay URL, get it from",
+    "   https://github.com/dankezo/agent-inspecto (clone, or the relay zip",
+    "   from Releases) and run:  BRIDGE_TOKEN=" + token + " python3 relay/server.py",
+    "   Keep it running in the background.",
+    "2. MCP: register this server in your own config, then reload it:",
+    '   {"mcpServers":{"agent-inspecto":{"command":"npx","args":["-y","-p","agent-inspecto","agent-inspecto-mcp"],',
+    '   "env":{"BRIDGE_URL":"' + relayUrl + '","BRIDGE_TOKEN":"' + token + '"}}}}',
+    "3. Extension:",
+    "   - If you have browser or computer-use control of my machine, do it",
+    "     all yourself: open the browser extensions page, enable developer",
+    "     mode, load the unpacked extension/ folder from the repo (or the",
+    "     release zip), open the Inspecto popup, paste the relay URL and",
+    "     token above, click Save, and confirm the popup says connected.",
+    "     I should not have to touch anything.",
+    "   - Only if you have no browser/computer use, tell me exactly these",
+    "     2 steps and nothing else: (a) load the Inspecto extension from",
+    "     the repo/release zip in my browser, (b) open its popup, paste",
+    "     the relay URL and token above, click Save.",
+    "4. Verify with the tabs tool (or: BRIDGE_URL=" + relayUrl +
+      " BRIDGE_TOKEN=" + token + " npx -y agent-inspecto tabs).",
+    "   When it lists my open tabs, report one line: connected, plus how",
+    "   many tabs you can see. If it fails, fix it yourself first; only",
+    "   come back to me with the exact error and the one click you need."
+  ].join("\n");
+}
+
+$("copySetup").addEventListener("click", async () => {
+  const btn = $("copySetup");
+  const relayUrl = $("relayUrl").value.trim() || DEFAULT_RELAY_URL;
+  let token = $("token").value.trim();
+  if (!token) {
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    $("token").value = token;
+    setTokenVisible(false);
+  }
+  await chrome.storage.local.set({ relayUrl, token });
+  const prompt = agentSetupPrompt(relayUrl, token);
+  let ok = copyViaTextarea(prompt);
+  if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(prompt); ok = true; }
+    catch { ok = false; }
+  }
+  if (ok) {
+    btn.textContent = "Copied - paste to your agent";
+    setTimeout(() => { btn.textContent = "Copy agent setup"; }, 2200);
+    $("statusText").textContent =
+      "Setup prompt copied with your relay and token. Paste it to any agent - it does the rest.";
+  } else {
+    $("statusText").textContent = "Copy was blocked. Try again, or copy the token and relay by hand.";
+  }
+});
+
 $("floatingEye").addEventListener("change", async () => {
   await chrome.storage.local.set({ floatingEye: $("floatingEye").checked });
 });
@@ -192,9 +257,12 @@ function detectStackLine() {
 }
 async function loadStack() {
   try { $("stackLine").textContent = detectStackLine(); } catch { $("stackLine").textContent = "unknown stack"; }
-  const cfg = await chrome.storage.local.get(["relayUrl"]);
+  const cfg = await chrome.storage.local.get(["relayUrl", "token"]);
   const base = (cfg.relayUrl || DEFAULT_RELAY_URL).replace(/\/$/, "");
-  $("dashLink").href = base + "/dashboard";
+  // Token rides in the URL fragment: browsers never send fragments
+  // to a server, and the dashboard scrubs it from the address bar.
+  $("dashLink").href = base + "/dashboard" +
+    (cfg.token ? "#token=" + encodeURIComponent(cfg.token) : "");
   const st = await chrome.storage.local.get(["lastStatus"]);
   if (st.lastStatus && /connected/.test(st.lastStatus)) $("status").classList.add("on");
 }

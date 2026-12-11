@@ -8,7 +8,7 @@
 already-logged-in browser.**
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-3.2.9-blue)
+![Version](https://img.shields.io/badge/version-3.2.10-blue)
 ![Chrome](https://img.shields.io/badge/Chrome-supported-brightgreen)
 ![Edge](https://img.shields.io/badge/Edge-supported-brightgreen)
 ![Firefox](https://img.shields.io/badge/Firefox-experimental-yellow)
@@ -103,12 +103,26 @@ Plus the control plane:
   click it for relay status, last command, stats, pause and the
   Live Console; drag to move, double-click to shrink, toggle it
   in the popup
+- **Live Console opens signed in** - the popup and floating eye
+  hand the token to the dashboard in the URL fragment
+  (`#token=...`). Browsers never send fragments to a server, so
+  the token stays out of logs and referrers; the dashboard reads
+  it once, keeps it in session storage, and scrubs the address
+  bar immediately
 - **Audit log** of every command (agent name + payload hash)
 - **Fail-safe proxy**: the optional egress proxy is off by default,
   cleared on every worker start, and turns itself off if its gateway
   stops answering - it can never hold your browser hostage
 
 ## Quickstart
+
+**Fastest: let your agent do it.** Load the extension once, click
+the Inspecto icon, hit **Copy agent setup**, and paste that prompt
+to any agent. It carries your relay URL and token; the agent starts
+the relay, registers the MCP server, and - if it has browser or
+computer-use control - even loads the extension and pastes the
+relay/token itself. You touch nothing. Without computer use it
+walks you through exactly 2 clicks.
 
 You never invent a token. Inspecto mints it for you, and it travels
 one of two ways between your browser and your agent. Pick either.

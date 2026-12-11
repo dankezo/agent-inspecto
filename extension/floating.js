@@ -310,7 +310,11 @@
     });
     els.wrap.querySelector(".b-console").addEventListener("click", function () {
       var base = (state.relayUrl || "http://127.0.0.1:8791").replace(/\/$/, "");
-      window.open(base + "/dashboard", "_blank", "noopener");
+      // Fragment handoff: never sent to the server, dashboard
+      // scrubs it from the address bar on load.
+      window.open(base + "/dashboard" +
+        (state.token ? "#token=" + encodeURIComponent(state.token) : ""),
+        "_blank", "noopener");
     });
     els.shrink.addEventListener("click", function () {
       var mini = !state.floatingEyeMini;
@@ -326,7 +330,7 @@
 
   var KEYS = ["floatingEye", "floatingEyePos", "floatingEyeMini", "paused",
               "lastStatus", "lastEvent", "activityLog", "activityStats",
-              "agentRunning", "relayUrl"];
+              "agentRunning", "relayUrl", "token"];
   function sync() {
     // Default ON: the eye is the product's face and the owner
     // installed a devtool on purpose. Popup toggle / Hide eye in
