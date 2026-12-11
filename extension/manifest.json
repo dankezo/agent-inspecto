@@ -10,6 +10,18 @@
  "background": {
   "service_worker": "background.js"
  },
+ "content_scripts": [
+  {
+   "js": [
+    "floating.js"
+   ],
+   "matches": [
+    "http://*/*",
+    "https://*/*"
+   ],
+   "run_at": "document_idle"
+  }
+ ],
  "description": "F12 for agents: run JS, inspect storage, capture network/HAR and cookies in your open tabs on behalf of token-authenticated agents via a relay. Any valid token can target any open http/https tab; the owner controls the tokens and a global pause switch in this popup.",
  "host_permissions": [
   "<all_urls>"
@@ -32,12 +44,7 @@
   "proxy",
   "privacy",
   "webNavigation",
-  "contextMenus",
-  "sidePanel",
   "clipboardWrite"
  ],
- "side_panel": {
-  "default_path": "sidepanel.html"
- },
- "version": "3.2.8"
+ "version": "3.2.9"
 }

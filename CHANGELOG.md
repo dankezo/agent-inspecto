@@ -4,7 +4,15 @@ All notable changes to Agent Inspecto. Versions before the public
 release were developed privately; dates are the original release
 dates.
 
-## 3.2.8 - 2026-12-11
+## 3.2.9 - 2026-12-11
+
+- Floating eye replaces the sidebar: living eye on every page,
+  click for status box (relay, last command, stats, pause, Live
+  Console), drag to move, double-click to shrink, popup toggle
+- Sidebar removed entirely (button, panel, sidePanel/contextMenus
+  permissions) - one door, no browser sidebar quirks
+
+## 3.2.9 - 2026-12-11
 
 - Relay HTTPS (opt-in): BRIDGE_TLS=1 or --tls, self-signed cert for
   127.0.0.1/localhost, BRIDGE_TLS_CERT/KEY for your own pair; plain

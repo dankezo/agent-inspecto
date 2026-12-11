@@ -90,7 +90,7 @@ async function setLastEvent(text) {
 }
 
 // ---------- side panel activity feed ----------
-// The side panel (sidepanel.html) renders from storage: a capped log
+// The floating eye renders from storage: a capped log
 // of command metadata plus running stats. Metadata only - type,
 // target pattern, ok/error, latency. Payloads and results never land
 // here, so the panel cannot leak page data.
@@ -1793,39 +1793,6 @@ if (chrome.storage && chrome.storage.onChanged) {
     if (changes && changes.inspectoProxyOff) {
       proxyOffInternal("owner popup kill switch").catch(() => {});
     }
-  });
-}
-
-// ---------- side panel entry points ----------
-// The popup button is the main door (chrome.sidePanel.open inside its
-// click gesture). The right-click menu is the side door: on the
-// toolbar icon and on any page. Firefox has no sidePanel API; it uses
-// sidebarAction instead, so both routes are guarded.
-function openSidePanel(tab) {
-  try {
-    if (chrome.sidePanel && chrome.sidePanel.open) {
-      const opts = tab && tab.windowId != null ? { windowId: tab.windowId } : {};
-      const p = chrome.sidePanel.open(opts);
-      if (p && p.catch) p.catch(() => {});
-      return;
-    }
-  } catch { /* fall through to the Firefox route */ }
-  try {
-    const sa = (globalThis.browser && globalThis.browser.sidebarAction) ||
-               chrome.sidebarAction;
-    if (sa && sa.open) sa.open();
-  } catch { /* no side panel on this browser */ }
-}
-
-if (chrome.contextMenus && chrome.contextMenus.create) {
-  // Created at worker start; a duplicate id on restart only sets
-  // runtime.lastError, which the callback swallows.
-  chrome.contextMenus.create(
-    { id: "inspecto-open-sidebar", title: "Open Inspecto sidebar",
-      contexts: ["action", "page"] },
-    () => void chrome.runtime.lastError);
-  chrome.contextMenus.onClicked.addListener((info, tab) => {
-    if (info && info.menuItemId === "inspecto-open-sidebar") openSidePanel(tab);
   });
 }
 

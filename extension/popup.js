@@ -37,11 +37,12 @@ function renderProxy(summary, failsafe) {
 async function load() {
   const cfg = await chrome.storage.local.get([
     "relayUrl", "token", "paused", "lastStatus", "lastEvent",
-    "inspectoInstance", "inspectoAutoCapture",
+    "inspectoInstance", "inspectoAutoCapture", "floatingEye",
     "inspectoProxy", "lastProxyFailsafe"
   ]);
   $("instance").value = cfg.inspectoInstance || "main";
   $("autoCapture").checked = Boolean(cfg.inspectoAutoCapture);
+  $("floatingEye").checked = cfg.floatingEye !== false;
   $("relayUrl").value = cfg.relayUrl || DEFAULT_RELAY_URL;
   $("token").value = cfg.token || "";
   $("statusText").textContent = "Relay: " + (cfg.lastStatus || "unknown");
@@ -147,30 +148,9 @@ $("copyToken").addEventListener("click", async () => {
   }
 });
 
-// Main door to the side panel. chrome.sidePanel.open must run inside
-// the click's user gesture; the official pattern resolves the active
-// tab first, then opens. Firefox has no sidePanel API and uses
-// sidebarAction instead. The right-click menu in background.js is
-// only the side door.
-$("openSidebar").addEventListener("click", async () => {
-  try {
-    if (chrome.sidePanel && chrome.sidePanel.open) {
-      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-      await chrome.sidePanel.open(tab ? { tabId: tab.id } : {});
-      window.close();
-      return;
-    }
-    const sa = (globalThis.browser && globalThis.browser.sidebarAction) ||
-               chrome.sidebarAction;
-    if (sa && sa.open) {
-      await sa.open();
-      window.close();
-      return;
-    }
-    $("statusText").textContent = "This browser has no side panel API. Use the Live Console instead.";
-  } catch (e) {
-    $("statusText").textContent = "Could not open the sidebar: " + ((e && e.message) || e);
-  }
+
+$("floatingEye").addEventListener("change", async () => {
+  await chrome.storage.local.set({ floatingEye: $("floatingEye").checked });
 });
 
 $("paused").addEventListener("change", async () => {
@@ -219,8 +199,3 @@ async function loadStack() {
   if (st.lastStatus && /connected/.test(st.lastStatus)) $("status").classList.add("on");
 }
 loadStack();
-if (!(chrome.sidePanel && chrome.sidePanel.open) &&
-    !((globalThis.browser && globalThis.browser.sidebarAction) || chrome.sidebarAction)) {
-  $("openSidebar").disabled = true;
-  $("openSidebar").title = "This browser has no side panel API";
-}

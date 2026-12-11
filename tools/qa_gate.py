@@ -99,13 +99,13 @@ for label, src in (("client VERSION", client), ("mcp VERSION", mcp)):
     m = re.search(r'VERSION = "([\d.]+)"', src)
     check(m and m.group(1) == mv, label + " == " + mv,
           "found " + (m.group(1) if m else "none"))
-# Relay version moves only on a deliberate relay release (3.2.8 added
+# Relay version moves only on a deliberate relay release (3.2.9 added
 # opt-in TLS); wire
 # compatibility is enforced by the type-parity checks in section 5,
 # not by version equality). This pin makes the exception explicit and
 # guarded: if the relay version ever moves without a deliberate
 # release decision recorded here, the gate fails.
-DEPLOYED_RELAY_VERSION = "3.2.8"
+DEPLOYED_RELAY_VERSION = "3.2.9"
 m = re.search(r'VERSION = "([\d.]+)"', relay)
 check(m and m.group(1) == DEPLOYED_RELAY_VERSION,
       "relay VERSION pinned at deployed " + DEPLOYED_RELAY_VERSION,

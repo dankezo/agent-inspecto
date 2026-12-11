@@ -104,14 +104,17 @@
     </svg>
     <div>
       <h1>Agent <span>Inspecto</span></h1>
-      <p class="tag">F12 for agents - v3.2.8</p>
+      <p class="tag">F12 for agents - v3.2.9</p>
     </div>
     <div class="stack" id="stackLine">detecting...</div>
   </div>
 
   <div class="actions">
-    <button id="openSidebar" class="primary" data-tip="Live panel: watch your agent work in real time">Open sidebar</button>
     <a class="dash" id="dashLink" href="#" target="_blank" rel="noopener" data-tip="Full dashboard: every command, latency and error">Live Console</a>
+  </div>
+  <div class="bar" style="margin-top:8px">
+    <label data-tip="The living eye pinned to every page corner - click it for status, pause and console. Drag to move, double-click to shrink" style="font-weight:600;color:var(--text);cursor:pointer"><input type="checkbox" id="floatingEye"> Floating eye</label>
+    <span class="grow" style="color:var(--muted);font-size:12px">Click the eye on any page for status, pause and console.</span>
   </div>
 
   <div class="status" id="status" data-tip="Relay connection state, updated live"><span class="dot"></span><span id="statusText">Relay: unknown</span></div>

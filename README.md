@@ -8,7 +8,7 @@
 already-logged-in browser.**
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-3.2.8-blue)
+![Version](https://img.shields.io/badge/version-3.2.9-blue)
 ![Chrome](https://img.shields.io/badge/Chrome-supported-brightgreen)
 ![Edge](https://img.shields.io/badge/Edge-supported-brightgreen)
 ![Firefox](https://img.shields.io/badge/Firefox-experimental-yellow)
@@ -99,8 +99,10 @@ Plus the control plane:
   out-of-scope commands are rejected by the relay, fail closed
 - **Global pause switch** in the extension popup - while paused, every
   command returns `paused by owner`
-- **Live sidebar** - hit **Open sidebar** in the popup (or right-click)
-  to watch the eye, command log, latency and errors in real time
+- **Floating eye** - the living eye pinned to every page corner:
+  click it for relay status, last command, stats, pause and the
+  Live Console; drag to move, double-click to shrink, toggle it
+  in the popup
 - **Audit log** of every command (agent name + payload hash)
 - **Fail-safe proxy**: the optional egress proxy is off by default,
   cleared on every worker start, and turns itself off if its gateway
