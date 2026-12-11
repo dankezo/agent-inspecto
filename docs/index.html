@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Inspecto - your agent, inside your real browser</title>
 <meta name="description" content="Open-source bridge that gives any AI agent DevTools-grade eyes and hands inside your real, logged-in browser. MCP + CLI.">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <style>
 :root{
   --bg:#0a0d10; --panel:#10151a; --panel2:#0d1116; --line:#1e262e; --line2:#2a343e;
@@ -32,7 +33,18 @@ a{color:inherit;text-decoration:none}
 .chip{font-family:var(--mono);font-size:.8rem;color:var(--accent);border:1px solid var(--line2);border-radius:999px;padding:3px 10px;white-space:nowrap}
 
 /* ---------- hero ---------- */
-.hero{padding:64px 0 40px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;align-items:end}
+.hero{padding:56px 0 40px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;align-items:center}
+/* living eye - the protagonist */
+.eye-stage{position:relative;display:flex;flex-direction:column;align-items:center}
+.hero-main .lede{margin-top:26px}
+.eye-stage::before{content:"";position:absolute;top:50%;left:50%;width:min(430px,92%);aspect-ratio:1;transform:translate(-50%,-54%);border:1px solid rgba(61,220,151,.14);border-radius:50%;pointer-events:none}
+.eye-stage::after{content:"";position:absolute;top:50%;left:50%;width:min(330px,72%);aspect-ratio:1;transform:translate(-50%,-54%);border:1px dashed rgba(61,220,151,.18);border-radius:50%;pointer-events:none}
+.eye-svg{position:relative;z-index:1;width:min(440px,92%);height:auto;display:block;filter:drop-shadow(0 18px 44px rgba(61,220,151,.16))}
+.eye-svg .eye-ball{transform-origin:256px 256px;transition:transform .09s ease-in}
+.eye-svg.blink .eye-ball{transform:scaleY(.07)}
+.eye-svg.dart .iris-ring{stroke:#3ddc97}
+.eye-cap{position:relative;z-index:1;margin-top:10px;font-family:var(--mono);font-size:.82rem;color:var(--faint);letter-spacing:.06em;text-align:center}
+.eye-cap b{color:var(--accent);font-weight:600}
 .hero .kicker{grid-column:1/-1;margin-bottom:0}
 .kicker{font-family:var(--mono);font-size:.85rem;color:var(--accent);letter-spacing:.14em;text-transform:uppercase;margin-bottom:18px}
 h1{font-size:clamp(2.4rem,5.2vw,4.3rem);line-height:1.04;letter-spacing:-.025em;font-weight:750;max-width:16ch}
@@ -128,7 +140,11 @@ footer a:hover{color:var(--text)}
 .rv.in{opacity:1;transform:none}
 
 @media (max-width:980px){
-  .hero,.sec-head{grid-template-columns:minmax(0,1fr);gap:22px}
+  .sec-head{grid-template-columns:minmax(0,1fr);gap:22px}
+  .hero{display:flex;flex-direction:column;gap:22px}
+  .hero-main{display:contents}
+  .hero .kicker{order:0}.hero h1{order:1}.hero .eye-stage{order:2}.hero .lede{order:3;margin-top:0}.hero .cta{order:4;margin-top:6px}
+  .eye-svg{width:min(320px,88%)}
   .stage{grid-template-columns:minmax(0,1fr)}
   .features,.steps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .console-body{min-height:380px}
@@ -169,13 +185,42 @@ footer a:hover{color:var(--text)}
 <main class="wrap">
   <div class="hero">
     <p class="kicker">Open source - MCP + CLI - Chrome / Edge / Firefox*</p>
+    <div class="hero-main">
     <h1>Your agent, inside your <span class="hl">real browser.</span></h1>
-    <div class="hero-side"><p class="lede">Inspecto is a bridge between any AI agent and the browser you already use - logged in, with your sessions, extensions and tabs. The agent sees what DevTools sees: <strong>network bodies, cookies, storage, WebSocket frames, console</strong> - and acts with your hands, not a headless clone.</p>
+    <p class="lede">Inspecto is a bridge between any AI agent and the browser you already use - logged in, with your sessions, extensions and tabs. The agent sees what DevTools sees: <strong>network bodies, cookies, storage, WebSocket frames, console</strong> - and acts with your hands, not a headless clone.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/dankezo/agent-inspecto">Get it on GitHub</a>
       <a class="btn" href="#quickstart">Quickstart</a>
       <span class="note">$ python3 client/bridge.py pack --origin example.com</span>
     </div></div>
+    <div class="eye-stage" aria-hidden="true">
+      <svg class="eye-svg" id="heroEye" viewBox="0 0 512 512" role="img" aria-label="Inspecto eye">
+        <defs>
+          <radialGradient id="heroIris" cx="42%" cy="38%" r="72%">
+            <stop offset="0%" stop-color="#86efac"/>
+            <stop offset="45%" stop-color="#22c55e"/>
+            <stop offset="100%" stop-color="#15803d"/>
+          </radialGradient>
+          <clipPath id="heroEyeClip">
+            <path d="M 44 256 Q 256 56 468 256 Q 256 456 44 256 Z"/>
+          </clipPath>
+        </defs>
+        <g class="eye-ball">
+          <path d="M 44 256 Q 256 56 468 256 Q 256 456 44 256 Z" fill="#eef2f4"/>
+          <g clip-path="url(#heroEyeClip)">
+            <g id="heroIrisGroup">
+              <circle cx="256" cy="256" r="98" fill="url(#heroIris)"/>
+              <circle class="iris-ring" cx="256" cy="256" r="98" fill="none" stroke="#14532d" stroke-width="6"/>
+              <circle cx="256" cy="256" r="44" fill="#0a0d10"/>
+              <circle cx="228" cy="222" r="20" fill="#ffffff" opacity="0.95"/>
+              <circle cx="282" cy="288" r="9" fill="#ffffff" opacity="0.55"/>
+            </g>
+          </g>
+          <path d="M 44 256 Q 256 56 468 256 Q 256 456 44 256 Z" fill="none" stroke="#0a0d10" stroke-width="10" stroke-linejoin="round"/>
+        </g>
+      </svg>
+      <p class="eye-cap"><b>watching</b> tab 1 - app.example.com/dashboard</p>
+    </div>
   </div>
 
   <div class="stage">
@@ -287,6 +332,38 @@ var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 var $ = function(id){return document.getElementById(id)};
 var fmt = function(n){return n.toLocaleString("en-US")};
 
+/* ---------- living eye ---------- */
+(function(){
+  var eye=$("heroEye"), iris=$("heroIrisGroup");
+  if(!eye||!iris||reduced) return;
+  var tx=0,ty=0,cx=0,cy=0,dartUntil=0;
+  window.addEventListener("mousemove",function(e){
+    if(Date.now()<dartUntil) return;
+    var r=eye.getBoundingClientRect();
+    var dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    var d=Math.hypot(dx,dy)||1, pull=Math.min(1,d/420);
+    tx=dx/d*36*pull; ty=dy/d*24*pull;
+  },{passive:true});
+  (function loop(){
+    cx+=(tx-cx)*.085; cy+=(ty-cy)*.085;
+    iris.setAttribute("transform","translate("+cx.toFixed(1)+" "+cy.toFixed(1)+")");
+    requestAnimationFrame(loop);
+  })();
+  (function blink(){
+    setTimeout(function(){
+      eye.classList.add("blink");
+      setTimeout(function(){eye.classList.remove("blink"); blink();},130);
+    },2600+Math.random()*2600);
+  })();
+  window.__eyeDart=function(){
+    dartUntil=Date.now()+650;
+    tx=(Math.random()<.5?-1:1)*(22+Math.random()*14);
+    ty=(Math.random()-.5)*26;
+    eye.classList.add("dart");
+    setTimeout(function(){eye.classList.remove("dart")},650);
+  };
+})();
+
 /* ---------- console scenario ---------- */
 var script = [
   {cmd:"inspecto tabs", out:[
@@ -346,6 +423,7 @@ async function runConsole(){
   var i=0;
   while(true){
     var step=script[i%script.length]; i++;
+    if(window.__eyeDart) window.__eyeDart();
     var line=addLine("","<span class='prompt'>$</span> <span class='cmd'></span><span class='typing-cursor'></span>");
     var cmdEl=line.querySelector(".cmd");
     for(var c=0;c<step.cmd.length;c++){
