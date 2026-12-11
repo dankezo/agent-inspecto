@@ -33,7 +33,8 @@
   "privacy",
   "webNavigation",
   "contextMenus",
-  "sidePanel"
+  "sidePanel",
+  "clipboardWrite"
  ],
  "side_panel": {
   "default_path": "sidepanel.html"

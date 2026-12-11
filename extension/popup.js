@@ -68,11 +68,26 @@ $("save").addEventListener("click", async () => {
 // Generate fills the field AND saves immediately, so Copy is the
 // only step left. 32 random bytes as hex: relay tokens must not
 // contain "@" or ",", hex always passes.
+// Show/hide eye. Hidden by default; Generate re-hides after filling
+// the field so a fresh secret never sits on screen.
+function setTokenVisible(visible) {
+  $("token").type = visible ? "text" : "password";
+  const eye = $("toggleToken");
+  eye.classList.toggle("shown", visible);
+  eye.setAttribute("aria-pressed", String(visible));
+  eye.setAttribute("aria-label", visible ? "Hide token" : "Show token");
+  eye.setAttribute("data-tip", visible ? "Hide the token" : "Show the token");
+}
+$("toggleToken").addEventListener("click", () => {
+  setTokenVisible($("token").type === "password");
+});
+
 $("genToken").addEventListener("click", async () => {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   $("token").value = token;
+  setTokenVisible(false);
   await chrome.storage.local.set({
     relayUrl: $("relayUrl").value.trim() || DEFAULT_RELAY_URL,
     token
@@ -81,24 +96,55 @@ $("genToken").addEventListener("click", async () => {
     "Token generated and saved. Copy it into your agent (BRIDGE_TOKEN) and start the relay with the same value.";
 });
 
+// Copy, hardened for real Edge popups. The value comes from the field
+// variable, never from a selection (a password field's selection does
+// not reliably yield its value). The synchronous textarea +
+// execCommand path runs FIRST, inside the click gesture: awaiting
+// navigator.clipboard first can spend the user activation / popup
+// focus, after which the fallback silently copies nothing. The async
+// Clipboard API is the second attempt. "Copied" is shown only when a
+// path actually reported success.
+function copyViaTextarea(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;width:2em;height:2em;padding:0;border:none;outline:none;box-shadow:none;background:transparent;opacity:0.01;";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+
 $("copyToken").addEventListener("click", async () => {
   const token = $("token").value.trim();
+  const btn = $("copyToken");
   if (!token) {
     $("statusText").textContent = "No token yet. Generate one, or paste the token your relay printed.";
     return;
   }
-  try {
-    await navigator.clipboard.writeText(token);
-  } catch {
-    $("token").type = "text";
-    $("token").select();
-    document.execCommand("copy");
-    $("token").type = "password";
+  let ok = copyViaTextarea(token);
+  if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(token);
+      ok = true;
+    } catch { ok = false; }
   }
-  const btn = $("copyToken");
-  btn.textContent = "Copied";
-  setTimeout(() => { btn.textContent = "Copy"; }, 1600);
-  $("statusText").textContent = "Token copied. Paste it into your agent config as BRIDGE_TOKEN.";
+  if (ok) {
+    btn.textContent = "Copied";
+    setTimeout(() => { btn.textContent = "Copy"; }, 1600);
+    $("statusText").textContent = "Token copied. Paste it into your agent config as BRIDGE_TOKEN.";
+  } else {
+    // Last resort: reveal + select so Ctrl+C works in one step.
+    setTokenVisible(true);
+    $("token").focus();
+    $("token").select();
+    btn.textContent = "Copy";
+    $("statusText").textContent = "Copy was blocked. The token is shown and selected - press Ctrl+C.";
+  }
 });
 
 // Main door to the side panel. chrome.sidePanel.open must run inside

@@ -38,7 +38,8 @@
   "cookies",
   "webRequest",
   "webNavigation",
-  "contextMenus"
+  "contextMenus",
+  "clipboardWrite"
  ],
  "sidebar_action": {
   "default_icon": "icons/icon32.png",

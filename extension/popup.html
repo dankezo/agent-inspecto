@@ -43,6 +43,16 @@
   input:focus{ outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
   input::placeholder{ color:#4d6b57; }
   input[type="checkbox"]{ accent-color:var(--accent); width:15px; height:15px; vertical-align:-2px; }
+  .tokenfield{ position:relative; flex:1; min-width:0; display:flex; }
+  .tokenfield input{ flex:1; min-width:0; padding-right:36px; }
+  .eyebtn{ position:absolute; right:3px; top:50%; transform:translateY(-50%);
+    width:30px; height:26px; padding:0; display:flex; align-items:center; justify-content:center;
+    border:none; background:transparent; color:var(--muted); border-radius:5px; }
+  .eyebtn:hover{ color:var(--accent); border:none; background:#0a1f12; }
+  .eyebtn svg{ width:18px; height:18px; flex:none; }
+  .eyebtn .slash{ display:none; }
+  .eyebtn.shown{ color:var(--accent); }
+  .eyebtn.shown .slash{ display:block; }
   .tokenrow{ display:flex; align-items:center; gap:8px; margin-top:7px; }
   .tokenrow .hint{ flex:1; min-width:0; font-size:11.5px; color:var(--muted); }
   .tokenrow button{ flex:none; padding:6px 10px; font-size:12.5px; }
@@ -111,7 +121,16 @@
   </div>
   <div class="row">
     <label for="token">Token</label>
-    <input type="password" id="token" placeholder="Paste a token, or generate one" data-tip="Shared secret between this extension, the relay and your agent">
+    <span class="tokenfield">
+      <input type="password" id="token" placeholder="Paste a token, or generate one" autocomplete="off" spellcheck="false" data-tip="Shared secret between this extension, the relay and your agent">
+      <button id="toggleToken" class="eyebtn" type="button" aria-label="Show token" aria-pressed="false" data-tip="Show the token">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+          <circle cx="12" cy="12" r="3.2"/>
+          <line class="slash" x1="4" y1="20" x2="20" y2="4"/>
+        </svg>
+      </button>
+    </span>
   </div>
   <div class="tokenrow">
     <span class="hint">Generate here and copy it into your agent, or paste the token your relay printed.</span>
