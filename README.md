@@ -8,7 +8,7 @@
 already-logged-in browser.**
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-3.2.6-blue)
+![Version](https://img.shields.io/badge/version-3.2.8-blue)
 ![Chrome](https://img.shields.io/badge/Chrome-supported-brightgreen)
 ![Edge](https://img.shields.io/badge/Edge-supported-brightgreen)
 ![Firefox](https://img.shields.io/badge/Firefox-experimental-yellow)

@@ -4,6 +4,13 @@ All notable changes to Agent Inspecto. Versions before the public
 release were developed privately; dates are the original release
 dates.
 
+## 3.2.8 - 2026-12-11
+
+- Relay HTTPS (opt-in): BRIDGE_TLS=1 or --tls, self-signed cert for
+  127.0.0.1/localhost, BRIDGE_TLS_CERT/KEY for your own pair; plain
+  HTTP stays the localhost default
+- Version alignment across extension, relay, CLI, MCP and popup
+
 ## 3.2.7 - 2026-12-11
 
 - Green-black dashboard, popup and live sidebar with the living eye

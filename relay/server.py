@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent Inspecto relay (v3.2.5).
+"""Agent Inspecto relay (v3.2.8).
 
 Tiny token-authenticated HTTP relay between agents (client/bridge.py, the
 MCP server, plain scripts) and the Chrome/Edge extension. Python standard
@@ -69,7 +69,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "3.2.5"
+VERSION = "3.2.8"
 PORT = int(os.environ.get("BRIDGE_PORT", "8791"))
 POLL_WAIT_SECONDS = 25
 AUDIT_PATH = os.environ.get("BRIDGE_AUDIT_LOG") or os.path.join(

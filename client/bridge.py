@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Client CLI for the Agent Inspecto (v3.2.6).
+"""Client CLI for the Agent Inspecto (v3.2.8).
 
 Legacy form (unchanged from v1):
   python3 bridge.py --origin example.com --code "return document.title"
@@ -47,7 +47,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "3.2.6"
+VERSION = "3.2.8"
 
 def _ssl_context():
     """TLS for an https relay: BRIDGE_CA_CERT pins a cert file (the
