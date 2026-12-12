@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy - Agent Inspecto</title>
+<meta name="description" content="Agent Inspecto privacy policy: local only, no data collection. Page content goes only to your own local relay.">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<style>
+:root{
+  --bg:#0a0d10; --panel:#10151a; --line:#1e262e;
+  --text:#e8edf1; --muted:#93a1ad; --accent:#3ddc97;
+  --sans:"Inter","Helvetica Neue",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.wrap{max-width:760px;margin:0 auto;padding:48px 24px 72px}
+.logo{font-family:var(--mono);font-weight:700;font-size:1.05rem;margin-bottom:40px}
+.logo b{color:var(--accent)}
+h1{font-size:2rem;letter-spacing:-.02em;margin-bottom:8px}
+.updated{color:var(--muted);font-size:.95rem;margin-bottom:32px}
+h2{font-size:1.15rem;margin:32px 0 10px}
+p{margin-bottom:14px}
+ul{margin:0 0 14px 22px}
+li{margin-bottom:8px}
+.lede{font-size:1.08rem;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);padding:16px 20px;border-radius:8px}
+code{font-family:var(--mono);font-size:.92em;color:var(--accent)}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:.92rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">agent<b>-inspecto</b></div>
+  <h1>Privacy Policy - Agent Inspecto (store edition)</h1>
+  <p class="updated">Last updated: 2026-12-12</p>
+
+  <p class="lede">Agent Inspecto does not collect, store, sell, or transmit your data to us or to any third party.</p>
+
+  <h2>What the extension does, entirely on your computer</h2>
+  <ul>
+    <li>When you arm a tab, your own AI agent - running on your machine and authenticated with a token you chose - can ask the extension to perform fixed actions in that tab (click, type, scroll, read visible text, screenshot, navigate) and receives the resulting page state.</li>
+    <li>Page content from the tab you arm goes only to your own local relay program on your computer at <code>127.0.0.1</code>. The extension contacts no other host.</li>
+    <li>The extension stores three things locally in your browser: your relay token, whether agent control is paused, and which tab you armed. Removing the extension deletes them.</li>
+  </ul>
+
+  <h2>What the extension never does</h2>
+  <ul>
+    <li>No analytics, no tracking, no advertising identifiers.</li>
+    <li>No cookie, local-storage, or network-traffic reading.</li>
+    <li>No arbitrary code execution in pages; the action list is fixed.</li>
+    <li>No remote code downloads.</li>
+  </ul>
+
+  <p>Because your agent acts with your session in the tab you arm, only arm tabs and run agents you trust, and use the popup pause switch whenever you want control back.</p>
+
+  <footer>
+    Questions: <a href="https://github.com/dankezo/agent-inspecto/issues">github.com/dankezo/agent-inspecto/issues</a>
+    &middot; <a href="./">Agent Inspecto home</a>
+  </footer>
+</div>
+</body>
+</html>
