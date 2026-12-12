@@ -14,6 +14,11 @@ already-logged-in browser.**
 ![Firefox](https://img.shields.io/badge/Firefox-experimental-yellow)
 ![Dependencies](https://img.shields.io/badge/dependencies-zero-lightgrey)
 
+**[Project site](https://dankezo.github.io/agent-inspecto/)** -
+[npm](https://www.npmjs.com/package/agent-inspecto) -
+[Latest release](https://github.com/dankezo/agent-inspecto/releases/latest) -
+[Watch the demo](https://youtu.be/TU_Bn6TPl30)
+
 Inspecto lets an agent - Codex, Claude Code, or a plain shell script -
 work inside the tabs you already have open: run JavaScript in the page,
 watch network traffic and WebSocket frames, read console output,
