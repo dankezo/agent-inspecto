@@ -50,7 +50,13 @@
   "cookies",
   "webRequest",
   "webNavigation",
-  "clipboardWrite"
+  "clipboardWrite",
+  "contextMenus"
  ],
- "version": "3.2.11"
+ "sidebar_action": {
+  "default_icon": "icons/icon32.png",
+  "default_panel": "sidebar.html",
+  "default_title": "Agent Inspecto"
+ },
+ "version": "3.2.12"
 }

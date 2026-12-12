@@ -7,6 +7,10 @@
 (function () {
   "use strict";
   if (window.__inspectoFloatingEye) return;
+  // Content script and scripting.executeScript run in different
+  // isolated worlds, so the window flag alone cannot dedupe - the
+  // DOM is shared, check for an existing host element too.
+  if (document.getElementById("inspecto-floating-eye")) return;
   window.__inspectoFloatingEye = true;
   if (!/^https?:$/.test(location.protocol)) return;
 
@@ -14,6 +18,7 @@
   var host = null, root = null, els = {};
   var state = {};
   var boxOpen = false;
+  var bubbleSeenTs = 0, bubbleTimer = null;
 
   var CSS = [
     ":host{all:initial}",
@@ -32,7 +37,7 @@
     "  box-shadow:inset 0 0 0 2.5px #052e16,0 0 18px rgba(61,220,151,.35)}",
     ".iris{position:absolute;left:50%;top:50%;width:42%;aspect-ratio:1;border-radius:50%;",
     "  will-change:transform;transform:translate(-50%,-50%);",
-    "  background:radial-gradient(circle at 38% 34%,#bbf7d0 0 8%,#3ddc97 30%,#16a34a 62%,#052e16 100%)}",
+    "  background:radial-gradient(circle at 38% 34%,#86efac 0 6%,#22c55e 28%,#15803d 58%,#052e16 100%)}",
     ".pupil{position:absolute;left:50%;top:50%;width:42%;aspect-ratio:1;border-radius:50%;",
     "  background:#020604;transform:translate(-50%,-50%)}",
     ".glint{position:absolute;left:30%;top:22%;width:20%;aspect-ratio:1;border-radius:50%;",
@@ -87,8 +92,21 @@
     ".foot button{flex:none;border:none;background:none;padding:0;color:#5f8a6c;",
     "  font:600 11px system-ui,sans-serif;cursor:pointer}",
     ".foot button:hover{color:#3ddc97}",
+    ".bubble{position:absolute;bottom:calc(100% + 14px);right:0;max-width:240px;width:max-content;",
+    "  background:rgba(4,10,7,.82);color:#d7e8dc;border:1px solid rgba(61,220,151,.35);",
+    "  border-radius:9px;padding:7px 10px;font:12px/1.45 ui-monospace,Consolas,monospace;",
+    "  word-break:break-word;pointer-events:none;opacity:0;transform:translateY(6px);",
+    "  transition:opacity .3s ease,transform .3s ease;backdrop-filter:blur(3px)}",
+    ".bubble b{color:#3ddc97}",
+    ".bubble.show{opacity:1;transform:none}",
+    ".wrap.flip .bubble{right:auto;left:0}",
+    ".wrap.below .bubble{bottom:auto;top:calc(100% + 20px)}",
+    ".countbadge{position:absolute;z-index:2;left:-3px;bottom:-3px;min-width:18px;height:16px;",
+    "  padding:0 4px;border-radius:0;background:#22c55e;color:#04150b;",
+    "  border:2px solid #04070a;font:800 10px/12px system-ui,sans-serif;",
+    "  text-align:center;pointer-events:none}",
     "@media (prefers-reduced-motion:reduce){",
-    "  .eye,.box{transition:none}.eye.enter,.eye.running .ring{animation:none}}"
+    "  .eye,.box,.bubble{transition:none}.eye.enter,.eye.running .ring{animation:none}}"
   ].join("\n");
 
   function build() {
@@ -101,6 +119,7 @@
     var wrap = document.createElement("div");
     wrap.className = "wrap";
     wrap.innerHTML =
+      '<div class="bubble" aria-hidden="true"></div>' +
       '<div class="box" role="dialog" aria-label="Agent Inspecto status">' +
       '  <p class="brand">Agent Inspecto</p>' +
       '  <p class="status"><span class="sdot"></span><span class="stext">waiting</span></p>' +
@@ -118,7 +137,7 @@
       '  <button class="b-hide" type="button">Hide eye</button></div>' +
       "</div>" +
       '<div class="eye enter" role="button" tabindex="0" aria-label="Agent Inspecto - click for status, drag to move">' +
-      '  <div class="ring"></div><div class="sclera">' +
+      '  <div class="ring"></div><div class="countbadge">0</div><div class="sclera">' +
       '    <div class="iris"><div class="pupil"></div><div class="glint"></div></div>' +
       '    <div class="lid"></div>' +
       '  </div><div class="dot"></div>' +
@@ -135,6 +154,8 @@
       count: wrap.querySelector(".s-count"),
       avg: wrap.querySelector(".s-avg"),
       err: wrap.querySelector(".s-err"),
+      bubble: wrap.querySelector(".bubble"),
+      badge: wrap.querySelector(".countbadge"),
       pause: wrap.querySelector(".b-pause"),
       shrink: wrap.querySelector(".b-shrink")
     };
@@ -156,9 +177,9 @@
     var w = els.wrap.offsetWidth || 64, h = els.wrap.offsetHeight || 40;
     var x, y;
     if (pos && typeof pos.x === "number") { x = pos.x; y = pos.y; }
-    else { x = window.innerWidth - w - 18; y = window.innerHeight - h - 18; }
+    else { x = window.innerWidth - w - 18; y = window.innerHeight - h - 34; }
     x = Math.max(4, Math.min(x, window.innerWidth - w - 4));
-    y = Math.max(4, Math.min(y, window.innerHeight - h - 4));
+    y = Math.max(4, Math.min(y, window.innerHeight - h - 8));
     els.wrap.style.left = x + "px";
     els.wrap.style.top = y + "px";
     els.wrap.classList.toggle("flip", x < 280);
@@ -206,6 +227,31 @@
     }
     var stats = state.activityStats || {};
     els.count.textContent = stats.count || 0;
+    els.badge.textContent = stats.count || 0;
+    // Live bubble: newest command, updates in place while commands
+    // keep coming, fades a few seconds after the last one.
+    if (last && last.ts && bubbleSeenTs === 0 &&
+        Date.now() - last.ts > 10000 && !state.agentRunning) {
+      bubbleSeenTs = last.ts; // stale entry on page load: no bubble
+    } else if (last && last.ts && last.ts !== bubbleSeenTs) {
+      bubbleSeenTs = last.ts;
+      var act = last.action || "command";
+      var rest = (last.params ? " " + last.params : "") +
+        (last.summary ? " - " + last.summary : "");
+      if ((act + rest).length > 110) rest = rest.slice(0, 107 - act.length) + "...";
+      els.bubble.innerHTML = "";
+      var bb = document.createElement("b");
+      bb.textContent = act;
+      els.bubble.appendChild(bb);
+      els.bubble.appendChild(document.createTextNode(rest));
+      els.bubble.classList.add("show");
+      if (bubbleTimer) clearTimeout(bubbleTimer);
+      bubbleTimer = setTimeout(function () {
+        if (!state.agentRunning) els.bubble.classList.remove("show");
+      }, 4000);
+    } else if (state.agentRunning && last) {
+      els.bubble.classList.add("show");
+    }
     els.avg.textContent = stats.avgLatencyMs != null ? stats.avgLatencyMs + "ms" : "-";
     els.err.textContent = stats.errors || 0;
     els.pause.textContent = state.paused ? "Resume agent" : "Pause agent";
@@ -309,7 +355,7 @@
       render();
     });
     els.wrap.querySelector(".b-console").addEventListener("click", function () {
-      var base = (state.relayUrl || "http://127.0.0.1:8791").replace(/\/$/, "");
+      var base = (state.relayUrl || "http://127.0.0.1:8791").trim().replace(/([/]+dashboard)+[/]*$/i, "").replace(/[/]+$/, "");
       // Fragment handoff: never sent to the server, dashboard
       // scrubs it from the address bar on load.
       window.open(base + "/dashboard" +

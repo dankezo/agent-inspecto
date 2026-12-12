@@ -688,6 +688,161 @@ async function main() {
       assert.strictEqual(stored.inspectoProxy.active, false);
     });
 
+
+  /* ---------- v3.2.12: sidebar, proxy ON, eye injection, gate ---------- */
+  const fs = require("fs");
+  const ROOT = path.join(__dirname, "..", "..");
+
+  await test("v3.2.12 manifest ships the sidebar (chrome + firefox)", () => {
+    const m = JSON.parse(fs.readFileSync(
+      path.join(ROOT, "extension", "manifest.json"), "utf8"));
+    assert.ok(m.permissions.includes("sidePanel"), "sidePanel permission");
+    assert.ok(m.permissions.includes("contextMenus"), "contextMenus permission");
+    assert.strictEqual(m.side_panel.default_path, "sidebar.html");
+    const mf = JSON.parse(fs.readFileSync(
+      path.join(ROOT, "extension", "manifest.firefox.json"), "utf8"));
+    assert.strictEqual(mf.sidebar_action.default_panel, "sidebar.html");
+    assert.strictEqual(m.version, mf.version);
+    for (const f of ["sidebar.html", "sidebar.js", "eye.js"]) {
+      assert.ok(fs.existsSync(path.join(ROOT, "extension", f)), f + " exists");
+    }
+    const sb = fs.readFileSync(path.join(ROOT, "extension", "sidebar.js"), "utf8");
+    assert.ok(!sb.includes("armedLabel"), "no store armed-tab concept");
+    assert.ok(sb.includes("relayUrl"), "sidebar shows the relay instead");
+  });
+
+  await test("v3.2.12 dashboard gate always shows, token auto-filled", () => {
+    const d = fs.readFileSync(path.join(ROOT, "relay", "dashboard.html"), "utf8");
+    assert.ok(d.includes('showGate(tokenFromPopup ? "popup"'),
+              "gate shows on load even with a fragment token");
+    assert.ok(d.includes('id="btnChangeToken"'), "Change token button");
+    assert.ok(d.includes('showGate("current")'), "gate reopens prefilled");
+    assert.ok(d.includes("Auto-filled from the popup"), "gate explains the prefill");
+    assert.ok(d.includes("if (!pollTimers)"), "intervals cannot stack");
+    assert.ok(d.includes('id="addTokBtn"') && d.includes('id="newTokName"') &&
+              d.includes('id="newTokValue"') && d.includes('id="tokList"'),
+              "dashboard add-token section");
+    assert.ok(d.includes('"/bridge/tokens"'), "dashboard calls tokens API");
+    assert.ok(d.includes("Queued: ") && d.includes("Failed: "),
+              "proxy buttons report queued/failed");
+  });
+
+  await test("v3.2.12 popup proxy ON goes through the worker probe",
+    async () => {
+      const a = load(BG);
+      await sleep(30);
+      assert.strictEqual(a.state.listeners.message.length, 1);
+      const call = (msg) => new Promise((resolve) => {
+        const keep = a.state.listeners.message[0](msg, {}, resolve);
+        assert.strictEqual(keep, true, "async response channel kept open");
+      });
+      const okResp = await call({ type: "inspecto-proxy-on" });
+      assert.strictEqual(okResp.ok, true);
+      assert.strictEqual(a.run("proxyState.active"), true);
+      assert.ok(a.state.proxyValue, "PAC applied after healthy probe");
+    });
+
+  await test("v3.2.12 proxy ON with gateway down stays OFF (fail-safe)",
+    async () => {
+      const a = load(BG, { gatewayDown: true });
+      await sleep(30);
+      const resp = await new Promise((resolve) => {
+        a.state.listeners.message[0](
+          { type: "inspecto-proxy-on" }, {}, resolve);
+      });
+      assert.strictEqual(resp.ok, false);
+      assert.match(resp.error, /gateway/);
+      assert.strictEqual(a.run("proxyState.active"), false);
+      assert.strictEqual(a.state.proxyValue, null,
+                         "no PAC may point at a dead gateway");
+    });
+
+  await test("v3.2.12 floating eye injected into already-open tabs",
+    async () => {
+      const a = load(BG);
+      await sleep(50);
+      const eyeInj = a.state.scriptInjections.filter(
+        (i) => i.files && i.files.includes("floating.js"));
+      const tabIds = eyeInj.map((i) => i.target.tabId).sort();
+      assert.deepStrictEqual(tabIds, [1, 2],
+        "http/https tabs injected, chrome:// tab skipped");
+      // Toggle-off is respected: no injection while floatingEye=false.
+      await a.state.storage.set({ floatingEye: false });
+      const before = a.state.scriptInjections.length;
+      const r = await a.runAsync("injectFloatingEyeIntoOpenTabs()");
+      assert.strictEqual(r.injected, 0);
+      assert.strictEqual(a.state.scriptInjections.length, before);
+      // Toggle-on message re-injects immediately.
+      await a.state.storage.set({ floatingEye: true });
+      const resp = await new Promise((resolve) => {
+        a.state.listeners.message[0](
+          { type: "inspecto-inject-eye" }, {}, resolve);
+      });
+      assert.strictEqual(resp.ok, true);
+      assert.strictEqual(resp.injected, 2);
+    });
+
+  await test("v3.2.12 context menu opens the sidebar", async () => {
+    const a = load(BG);
+    await sleep(30);
+    for (const fn of a.state.listeners.installed) fn();
+    assert.ok(a.state.contextMenusCreated.some(
+      (m) => m.id === "inspecto-open-sidebar" &&
+             m.title === "Open Inspecto sidebar"), "menu created on install");
+    assert.strictEqual(a.state.listeners.contextClicked.length, 1);
+    await a.state.listeners.contextClicked[0](
+      { menuItemId: "inspecto-open-sidebar" }, { windowId: 7 });
+    assert.strictEqual(JSON.stringify(a.state.sidePanelOpened),
+      JSON.stringify([{ windowId: 7 }]));
+  });
+
+  await test("v3.2.12 lean popup: one proxy toggle, twin boxes", () => {
+    const h = fs.readFileSync(path.join(ROOT, "extension", "popup.html"), "utf8");
+    const j = fs.readFileSync(path.join(ROOT, "extension", "popup.js"), "utf8");
+    assert.ok(h.includes('id="proxyToggle"'), "single proxy toggle");
+    assert.ok(!h.includes('id="proxyOn"') && !h.includes('id="proxyOff"'),
+              "no two proxy buttons");
+    assert.ok(!j.includes('$("proxyOn")') && !j.includes('$("proxyOff")'),
+              "popup.js drives the toggle only");
+    assert.ok(j.includes('$("proxyToggle").addEventListener("change"'),
+              "toggle change handler");
+    assert.ok(j.includes("Gateway not answering at 127.0.0.1:18080"),
+              "short gateway error line");
+    assert.ok(h.includes('class="twin"') && h.includes('id="floatingEye"') &&
+              h.includes('id="openSidebar"'), "twin Floating eye / Sidebar boxes");
+    assert.ok(!h.includes("relayhint") && !h.includes("Status, pause and console on any page"),
+              "lean: no hint paragraphs");
+  });
+
+  await test("v3.2.12 relay URL normalization strips /dashboard", async () => {
+    const a = load(BG);
+    const n = (u) => a.run("normalizeRelayUrl(" + JSON.stringify(u) + ")");
+    assert.strictEqual(n("https://beacon.example.me/bridge/dashboard"),
+      "https://beacon.example.me/bridge");
+    assert.strictEqual(n("https://beacon.example.me/bridge/dashboard/dashboard/"),
+      "https://beacon.example.me/bridge");
+    assert.strictEqual(n("http://127.0.0.1:8791/"), "http://127.0.0.1:8791");
+    assert.strictEqual(n("https://x.me/bridge"), "https://x.me/bridge");
+    const j = fs.readFileSync(path.join(ROOT, "extension", "popup.js"), "utf8");
+    assert.ok(j.includes("normalizeRelayUrl($(") &&
+              j.includes("const base = normalizeRelayUrl(cfg.relayUrl)"),
+              "popup save + dashLink normalize");
+    const f = fs.readFileSync(path.join(ROOT, "extension", "floating.js"), "utf8");
+    assert.ok(f.includes("dashboard)+"), "floating console normalizes");
+  });
+
+  await test("v3.2.12 floating eye dedupe + bubble + count badge", () => {
+    const f = fs.readFileSync(path.join(ROOT, "extension", "floating.js"), "utf8");
+    assert.ok(f.includes('document.getElementById("inspecto-floating-eye")'),
+              "DOM guard dedupes across isolated worlds");
+    assert.ok(f.includes('class="bubble"') && f.includes("bubbleSeenTs") &&
+              f.includes('classList.add("show")'), "live bubble wired");
+    assert.ok(f.includes('class="countbadge"') &&
+              f.includes("els.badge.textContent = stats.count"),
+              "count badge under eye");
+    assert.ok(f.includes("pointer-events:none") , "bubble/badge never block clicks");
+  });
+
   console.log("");
   console.log("EXT SUMMARY: passed=" + results.pass +
               " failed=" + results.fail +

@@ -8,7 +8,7 @@
 already-logged-in browser.**
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-3.2.11-blue)
+![Version](https://img.shields.io/badge/version-3.2.12-blue)
 ![Chrome](https://img.shields.io/badge/Chrome-supported-brightgreen)
 ![Edge](https://img.shields.io/badge/Edge-supported-brightgreen)
 ![Firefox](https://img.shields.io/badge/Firefox-experimental-yellow)
@@ -103,12 +103,16 @@ Plus the control plane:
   click it for relay status, last command, stats, pause and the
   Live Console; drag to move, double-click to shrink, toggle it
   in the popup
-- **Live Console opens signed in** - the popup and floating eye
-  hand the token to the dashboard in the URL fragment
-  (`#token=...`). Browsers never send fragments to a server, so
-  the token stays out of logs and referrers; the dashboard reads
-  it once, keeps it in session storage, and scrubs the address
-  bar immediately
+- **Sidebar** - right-click any page (or the popup's Sidebar
+  button) for the living eye, command stats and the live command
+  stream, next to the floating eye
+- **Live Console token gate** - the popup and floating eye hand
+  the token to the dashboard in the URL fragment. Browsers never
+  send fragments to a server, so the token stays out of logs and
+  referrers; the dashboard scrubs the address bar and shows its
+  entry screen with that token auto-filled and editable - never a
+  silent sign-in. A Change token button in the dashboard header
+  reopens the gate to switch tokens
 - **Audit log** of every command (agent name + payload hash)
 - **Fail-safe proxy**: the optional egress proxy is off by default,
   cleared on every worker start, and turns itself off if its gateway

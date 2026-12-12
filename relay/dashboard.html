@@ -158,6 +158,30 @@
                background:var(--panel2); color:var(--text); font-size:16px; }
   .gate button{ margin-top:12px; width:100%; padding:12px; border:0; border-radius:8px; cursor:pointer;
                 background:var(--accent); color:#04150c; font-weight:800; font-size:15px; min-height:44px; }
+  .gate .tokenrow{ display:flex; gap:8px; }
+  .gate .tokenrow input{ flex:1; min-width:0; }
+  .gate .tokenrow button{ width:auto; margin-top:0; padding:0 16px; background:transparent;
+                color:var(--muted); border:1px solid var(--line); font-weight:600; font-size:13px; }
+  .gate .tokenrow button:hover{ border-color:var(--accent); color:var(--accent); }
+  .gate button.ghost{ background:transparent; color:var(--muted); border:1px solid var(--line);
+                font-weight:600; font-size:13px; min-height:38px; }
+  .gate button.ghost:hover{ border-color:var(--accent); color:var(--accent); }
+  .gate .addtok{ margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .gate .addtok h3{ margin:0 0 8px; font-size:13px; letter-spacing:.08em;
+                    text-transform:uppercase; color:var(--accent); }
+  .gate .addtok .row2{ display:flex; gap:8px; }
+  .gate .addtok .row2 input:first-child{ flex:0 0 34%; }
+  .gate .addtok button{ margin-top:8px; }
+  .gate .tokmsg{ margin:8px 0 0; font-size:13px; min-height:18px; }
+  .gate .toklist{ margin-top:6px; font-size:13px; color:var(--muted); }
+  .gate .toklist .trow{ display:flex; align-items:center; gap:8px; padding:4px 0; }
+  .gate .toklist .trow b{ color:var(--text); font-weight:600; }
+  .gate .toklist button{ width:auto; margin:0 0 0 auto; padding:3px 10px;
+                         font-size:12px; background:transparent; color:var(--muted);
+                         border:1px solid var(--line); }
+  #cmdStatus{ display:none; max-width:340px; overflow:hidden; text-overflow:ellipsis; }
+  #cmdStatus.show{ display:block; }
+  #cmdStatus.err{ color:var(--red); border-color:rgba(251,113,133,.5); }
 
   @media (max-width:1180px){
     .band{ grid-template-columns:1fr 1fr; }
@@ -191,7 +215,7 @@
       <svg class="eye" id="eye" viewBox="0 0 512 350" aria-hidden="true">
         <defs>
           <radialGradient id="irisG" cx="42%" cy="38%" r="72%">
-            <stop offset="0%" stop-color="#86efac"/><stop offset="45%" stop-color="#22c55e"/>
+            <stop offset="0%" stop-color="#4ade80"/><stop offset="45%" stop-color="#16a34a"/>
             <stop offset="100%" stop-color="#15803d"/>
           </radialGradient>
           <clipPath id="eyeClip"><path d="M44 175 Q256 -25 468 175 Q256 375 44 175 Z"/></clipPath>
@@ -220,6 +244,8 @@
       <button class="hbtn" id="btnLaneDirect" title="Selector to direct (still via local gateway)">Exit: Direct</button>
       <button class="hbtn warn" id="btnProxyOff" title="Turn the Inspecto proxy off">Proxy off</button>
       <button class="hbtn" id="btnEgress" title="Measure the browser egress IP now">Check IP</button>
+      <button class="hbtn" id="btnChangeToken" title="Reopen the token gate and switch to a different relay token">Change token</button>
+      <div class="meta" id="cmdStatus" role="status"></div>
     </div>
   </header>
 
@@ -286,9 +312,23 @@
             stroke="#0a0d10" stroke-width="10" stroke-linejoin="round"/>
     </svg>
     <h2>Agent <span>Inspecto</span> live console</h2>
-    <p>A token is required to view the live feed. It stays in this browser session only.</p>
-    <input type="password" id="gateToken" placeholder="Paste the bridge token" autocomplete="off">
+    <p id="gateNote">A token is required to view the live feed. It stays in this browser session only.</p>
+    <div class="tokenrow">
+      <input type="password" id="gateToken" placeholder="Paste the bridge token" autocomplete="off">
+      <button id="gateShow" type="button" title="Show or hide the token">Show</button>
+    </div>
     <button id="gateBtn">Open console</button>
+    <button id="gateCancel" class="ghost" type="button" style="display:none">Cancel - keep current token</button>
+    <div class="addtok">
+      <h3>Add token to this relay</h3>
+      <div class="row2">
+        <input type="text" id="newTokName" placeholder="Name (e.g. danny)" autocomplete="off" maxlength="32">
+        <input type="password" id="newTokValue" placeholder="New token" autocomplete="off">
+      </div>
+      <button id="addTokBtn" type="button">Add token</button>
+      <p class="tokmsg" id="tokMsg"></p>
+      <div class="toklist" id="tokList"></div>
+    </div>
   </div>
 </div>
 
@@ -299,9 +339,11 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Token handoff via URL fragment (#token=...): fragments are never
 // sent to the server, so the token stays out of logs and referrers.
 // Read it once, keep it in sessionStorage, scrub the address bar.
+let tokenFromPopup = false;
 (function () {
   const m = location.hash.match(/[#&]token=([^&]+)/);
   if (m) {
+    tokenFromPopup = true;
     try { sessionStorage.setItem("inspectoDashToken", decodeURIComponent(m[1])); } catch {}
     history.replaceState(null, "", location.pathname + location.search);
   }
@@ -554,12 +596,26 @@ function renderFlow(){
   });
 }
 
-async function postCmd(type, params){
+let cmdStatusTimer = null;
+function setCmdStatus(text, isErr){
+  const el = $("cmdStatus");
+  el.textContent = text;
+  el.className = "meta show" + (isErr ? " err" : "");
+  el.title = text;
+  clearTimeout(cmdStatusTimer);
+  cmdStatusTimer = setTimeout(() => { el.className = "meta"; }, 8000);
+}
+async function postCmd(type, params, label){
+  const name = label || type;
   try {
-    await fetch("/bridge/cmd", { method: "POST",
+    const res = await fetch("/bridge/cmd", { method: "POST",
       headers: { "Content-Type": "application/json", "X-Bridge-Token": token },
       body: JSON.stringify({ type, params: params || {} }) });
-  } catch {}
+    if (!res.ok) throw new Error("relay HTTP " + res.status);
+    if (label) setCmdStatus("Queued: " + name, false);
+  } catch (e) {
+    setCmdStatus("Failed: " + name + " (" + e.message + ") - check the token and relay", true);
+  }
 }
 
 async function refresh(){
@@ -635,31 +691,119 @@ if (!reduced) {
   })();
 }
 
-$("btnLaneVm").addEventListener("click", () => postCmd("proxy", { action: "lane", lane: "gateway" }));
-$("btnLaneDirect").addEventListener("click", () => postCmd("proxy", { action: "lane", lane: "direct" }));
-$("btnProxyOff").addEventListener("click", () => postCmd("proxy", { action: "off" }));
-$("btnEgress").addEventListener("click", () => postCmd("egress", {}));
+$("btnLaneVm").addEventListener("click", () => postCmd("proxy", { action: "lane", lane: "gateway" }, "Exit: Gateway"));
+$("btnLaneDirect").addEventListener("click", () => postCmd("proxy", { action: "lane", lane: "direct" }, "Exit: Direct"));
+$("btnProxyOff").addEventListener("click", () => postCmd("proxy", { action: "off" }, "Proxy off"));
+$("btnEgress").addEventListener("click", () => postCmd("egress", {}, "Check IP"));
+$("btnChangeToken").addEventListener("click", () => showGate("current"));
 $("btnResultSize").addEventListener("click", () => {
   const big = document.body.classList.toggle("result-big");
   $("btnResultSize").textContent = big ? "Collapse" : "Expand";
 });
 
+let pollTimers = null;
 function start(){
-  if (!token) { $("gate").classList.add("show"); return; }
+  if (!token) { showGate("empty"); return; }
   $("gate").classList.remove("show");
   refresh(); refreshSessions();
-  postCmd("sysinfo", {});
-  setInterval(refresh, 1200);
-  setInterval(refreshSessions, 3000);
+  if (!pollTimers) {
+    postCmd("sysinfo", {});
+    pollTimers = [setInterval(refresh, 1200), setInterval(refreshSessions, 3000)];
+  }
+}
+/* The gate ALWAYS shows first - even when the popup handed a token
+   over in the fragment. The token is auto-filled and editable, so
+   the owner sees (and can change) exactly which code opens the
+   console instead of being silently signed in. */
+function showGate(source){
+  $("gateToken").value = token || "";
+  $("gateNote").textContent =
+    source === "popup"
+      ? "Auto-filled from the popup - this is the token currently in the popup. Check it, change it if you meant a different one, then open the console. It stays in this browser session only."
+      : source === "current"
+      ? "Current token auto-filled. Edit it and open the console to switch tokens, or cancel to keep watching with this one."
+      : token
+      ? "Auto-filled from this browser session. Change it if you meant a different token, then open the console."
+      : "A token is required to view the live feed. It stays in this browser session only.";
+  $("gateCancel").style.display = pollTimers ? "" : "none";
+  $("gate").classList.add("show");
+  $("gateToken").focus();
 }
 $("gateBtn").addEventListener("click", () => {
-  token = $("gateToken").value.trim();
-  if (!token) return;
-  sessionStorage.setItem("inspectoDashToken", token);
+  const next = $("gateToken").value.trim();
+  if (!next) return;
+  if (next !== token) {
+    // Switching tokens: drop the old relay's feed so nothing stale
+    // from the previous token lingers on screen.
+    items = []; instances = []; selectedId = null; stageId = null;
+    flowSig = ""; stageKey = ""; firstFeed = true; seenIds.clear();
+    $("flow").innerHTML = '<div class="flow-empty">No commands yet.</div>';
+  }
+  token = next;
+  try { sessionStorage.setItem("inspectoDashToken", token); } catch {}
   start();
 });
+$("gateCancel").addEventListener("click", () => $("gate").classList.remove("show"));
+$("gateShow").addEventListener("click", () => {
+  const inp = $("gateToken");
+  inp.type = inp.type === "password" ? "text" : "password";
+  $("gateShow").textContent = inp.type === "password" ? "Show" : "Hide";
+});
 $("gateToken").addEventListener("keydown", (e) => { if (e.key === "Enter") $("gateBtn").click(); });
-start();
+/* Add/revoke relay tokens right here, authed by the token in the
+   gate field above (must be a valid unscoped token on this relay). */
+function gateAuthToken(){ return $("gateToken").value.trim() || token; }
+async function tokApi(method, body){
+  const res = await fetch("/bridge/tokens", { method,
+    headers: { "Content-Type": "application/json",
+               "X-Bridge-Token": gateAuthToken() },
+    body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+async function refreshTokList(){
+  const box = $("tokList");
+  try {
+    const data = await tokApi("GET");
+    box.innerHTML = "";
+    for (const t of data.tokens || []) {
+      const row = document.createElement("div"); row.className = "trow";
+      const b = document.createElement("b"); b.textContent = t.name;
+      row.appendChild(b);
+      row.appendChild(document.createTextNode(
+        (t.scoped ? "scoped" : "full") + " - " + t.source));
+      if (t.source === "file") {
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.textContent = "Revoke";
+        btn.addEventListener("click", async () => {
+          try { await tokApi("DELETE", { name: t.name });
+                $("tokMsg").textContent = "Revoked " + t.name + ".";
+                refreshTokList(); }
+          catch (e) { $("tokMsg").textContent = "Revoke failed: " + e.message; }
+        });
+        row.appendChild(btn);
+      }
+      box.appendChild(row);
+    }
+  } catch (e) {
+    box.textContent = "Token list needs a valid full token above.";
+  }
+}
+$("addTokBtn").addEventListener("click", async () => {
+  const name = $("newTokName").value.trim();
+  const value = $("newTokValue").value.trim();
+  if (!name || !value) { $("tokMsg").textContent = "Name and new token required."; return; }
+  try {
+    await tokApi("POST", { name, token: value });
+    $("tokMsg").textContent = "Added " + name + " - it works now and survives relay restarts.";
+    $("newTokValue").value = "";
+    refreshTokList();
+  } catch (e) { $("tokMsg").textContent = "Add failed: " + e.message; }
+});
+const _showGate = showGate;
+showGate = function(source){ _showGate(source); refreshTokList(); };
+showGate(tokenFromPopup ? "popup" : token ? "session" : "empty");
 </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent Inspecto MCP server (stdio, zero dependencies), v3.2.11.
+"""Agent Inspecto MCP server (stdio, zero dependencies), v3.2.12.
 
 Speaks JSON-RPC over stdin/stdout and exposes the bridge as MCP tools,
 all forwarded to the relay REST API as typed commands:
@@ -44,7 +44,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "3.2.11"
+VERSION = "3.2.12"
 BASE = os.environ.get("BRIDGE_URL", "http://127.0.0.1:8791").rstrip("/")
 TOKEN = os.environ.get("BRIDGE_TOKEN", "")
 

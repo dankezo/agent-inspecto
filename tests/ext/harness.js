@@ -59,6 +59,7 @@ function makeChrome(state) {
       getManifest: () => ({ version: MANIFEST_VERSION, name: "Agent Inspecto" }),
       onInstalled: { addListener: (fn) => listeners.installed.push(fn) },
       onStartup: { addListener: (fn) => listeners.startup.push(fn) },
+      onMessage: { addListener: (fn) => listeners.message.push(fn) },
     },
     storage: { local: state.storage },
     alarms: {
@@ -110,9 +111,20 @@ function makeChrome(state) {
       onDetach: { addListener: (fn) => listeners.dbgDetach.push(fn) },
     },
     scripting: {
-      executeScript: async (injection) => [
-        { result: state.scriptResult !== undefined ? state.scriptResult : {} },
-      ],
+      executeScript: async (injection) => {
+        state.scriptInjections.push(injection);
+        return [
+          { result: state.scriptResult !== undefined ? state.scriptResult : {} },
+        ];
+      },
+    },
+    contextMenus: {
+      create: (props) => state.contextMenusCreated.push(props),
+      removeAll: (cb) => { state.contextMenusCreated.length = 0; if (cb) cb(); },
+      onClicked: { addListener: (fn) => listeners.contextClicked.push(fn) },
+    },
+    sidePanel: {
+      open: async (opts) => { state.sidePanelOpened.push(opts); },
     },
     cookies: {
       getAll: async () => state.cookies.slice(),
@@ -221,8 +233,12 @@ function load(bgPath, opts = {}) {
     fetchCalls: [],
     postedResults: [],
     alarmsCreated: [],
+    scriptInjections: [],
+    contextMenusCreated: [],
+    sidePanelOpened: [],
     listeners: {
-      installed: [], startup: [], alarm: [],
+      installed: [], startup: [], alarm: [], message: [],
+      contextClicked: [],
       dbgEvent: [], dbgDetach: [], navCompleted: [],
     },
   };

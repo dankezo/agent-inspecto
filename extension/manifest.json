@@ -44,7 +44,12 @@
   "proxy",
   "privacy",
   "webNavigation",
-  "clipboardWrite"
+  "clipboardWrite",
+  "contextMenus",
+  "sidePanel"
  ],
- "version": "3.2.11"
+ "side_panel": {
+  "default_path": "sidebar.html"
+ },
+ "version": "3.2.12"
 }

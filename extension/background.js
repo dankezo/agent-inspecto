@@ -69,11 +69,18 @@ function capStr(s, cap) {
   return s.length > cap ? s.slice(0, cap) : s;
 }
 
+
+function normalizeRelayUrl(u) {
+  return String(u || "").trim()
+    .replace(/([/]+dashboard)+[/]*$/i, "")
+    .replace(/[/]+$/, "");
+}
+
 async function getConfig() {
   const cfg = await chrome.storage.local.get(
     ["relayUrl", "token", "paused", "inspectoInstance", "inspectoAutoCapture"]);
   return {
-    relayUrl: (cfg.relayUrl || DEFAULT_RELAY_URL).replace(/\/$/, ""),
+    relayUrl: normalizeRelayUrl(cfg.relayUrl) || DEFAULT_RELAY_URL,
     token: cfg.token || "",
     paused: Boolean(cfg.paused),
     instance: cfg.inspectoInstance || "main",
@@ -1773,8 +1780,97 @@ if (chrome.webNavigation && chrome.webNavigation.onCompleted) {
   });
 }
 
-chrome.runtime.onInstalled.addListener(() => pollLoop());
-chrome.runtime.onStartup.addListener(() => pollLoop());
+// ---------- sidebar + floating-eye injection (v3.2.12) ----------
+// The sidebar is back next to the floating eye: right-click menu and
+// the popup button open it. The floating eye content script only
+// runs on page load, so tabs opened before install/update/reload
+// (or before the owner toggled the eye on) never got it - inject
+// floating.js into every existing http/https tab on install, on
+// worker startup and on toggle-on. The script's own
+// window.__inspectoFloatingEye guard prevents duplicates, and
+// floatingEye=false means no injection at all. Browser-internal
+// pages, the web store and the PDF viewer refuse injection by
+// design; those failures are skipped silently.
+async function injectFloatingEyeIntoOpenTabs() {
+  let injected = 0;
+  try {
+    const cfg = await chrome.storage.local.get(["floatingEye"]);
+    if (cfg.floatingEye === false) return { injected: 0, skipped: "off" };
+    if (!chrome.scripting || !chrome.scripting.executeScript) {
+      return { injected: 0, skipped: "no scripting API" };
+    }
+    const tabs = await chrome.tabs.query({});
+    for (const tab of tabs) {
+      if (!tab.id || !/^https?:\/\//.test(tab.url || "")) continue;
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id }, files: ["floating.js"]
+        });
+        injected++;
+      } catch { /* internal/store/PDF pages refuse - skip silently */ }
+    }
+  } catch { /* best effort, never block the worker */ }
+  return { injected };
+}
+
+function setupContextMenu() {
+  try {
+    if (!chrome.contextMenus) return;
+    chrome.contextMenus.removeAll(() => {
+      try {
+        chrome.contextMenus.create({
+          id: "inspecto-open-sidebar",
+          title: "Open Inspecto sidebar",
+          contexts: ["all"]
+        });
+      } catch { /* menu is a convenience, never fatal */ }
+    });
+  } catch { /* not available everywhere */ }
+}
+
+if (chrome.contextMenus && chrome.contextMenus.onClicked) {
+  chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+    if (!info || info.menuItemId !== "inspecto-open-sidebar") return;
+    try {
+      if (chrome.sidePanel && chrome.sidePanel.open) {
+        await chrome.sidePanel.open({ windowId: tab && tab.windowId });
+      } else if (typeof browser !== "undefined" && browser.sidebarAction) {
+        await browser.sidebarAction.open();
+      }
+    } catch { /* popup button is the fallback door */ }
+  });
+}
+
+// Popup requests: proxy ON (worker probes the gateway first - the
+// fail-safe lives in activateProxy) and floating-eye injection.
+if (chrome.runtime.onMessage) {
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (!msg || typeof msg.type !== "string") return;
+    if (msg.type === "inspecto-proxy-on") {
+      activateProxy(null).then(
+        () => sendResponse({ ok: true }),
+        (e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+      return true; // async response
+    }
+    if (msg.type === "inspecto-inject-eye") {
+      injectFloatingEyeIntoOpenTabs().then(
+        (r) => sendResponse({ ok: true, injected: r.injected }),
+        () => sendResponse({ ok: false, injected: 0 }));
+      return true;
+    }
+  });
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  setupContextMenu();
+  injectFloatingEyeIntoOpenTabs().catch(() => {});
+  pollLoop();
+});
+chrome.runtime.onStartup.addListener(() => {
+  setupContextMenu();
+  injectFloatingEyeIntoOpenTabs().catch(() => {});
+  pollLoop();
+});
 chrome.alarms.create("bridge-keepalive", { periodInMinutes: 0.5 });
 chrome.alarms.create(PROXY_WATCHDOG_ALARM, { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -1800,4 +1896,5 @@ if (chrome.storage && chrome.storage.onChanged) {
 // browser startup, service-worker wake): proxy off, leftover settings
 // cleared, nothing re-applied. Runs before the poll loop starts.
 proxyStartupReset().catch(() => {});
+injectFloatingEyeIntoOpenTabs().catch(() => {});
 pollLoop();

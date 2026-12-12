@@ -55,6 +55,8 @@ class Relay:
             "tester:%s,scoped:%s@allowed.example,other.example"
             % (TESTER, SCOPED))
         env["BRIDGE_AUDIT_LOG"] = self.audit
+        self.tokens_file = os.path.join(self.tmp, "tokens.json")
+        env["BRIDGE_TOKENS_FILE"] = self.tokens_file
         self.proc = subprocess.Popen(
             [sys.executable, SERVER], env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -502,6 +504,90 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(status, 403)
 
     # -- audit log ------------------------------------------------------------------------
+
+    def test_token_registry_add_list_revoke(self):
+        r = self.relay
+        new_tok = "newtokenvalue0123456789"
+        status, data = r.raw("POST", "/bridge/tokens", TESTER,
+                             {"name": "danny", "token": new_tok})
+        self.assertEqual(status, 200, data)
+        # New token works immediately.
+        status, _ = r.raw("GET", "/feed", new_tok)
+        self.assertEqual(status, 200)
+        # List shows names only, never values.
+        status, data = r.raw("GET", "/tokens", TESTER)
+        self.assertEqual(status, 200)
+        names = {t["name"]: t for t in data["tokens"]}
+        self.assertIn("danny", names)
+        self.assertFalse(names["danny"]["scoped"])
+        self.assertEqual(names["danny"]["source"], "file")
+        self.assertTrue(names["scoped"]["scoped"])
+        self.assertNotIn(new_tok, json.dumps(data))
+        # Persisted file: mode 600, holds the mapping.
+        self.assertEqual(os.stat(r.tokens_file).st_mode & 0o777, 0o600)
+        with open(r.tokens_file) as f:
+            self.assertEqual(json.load(f)["danny"], new_tok)
+        # Duplicate name / token rejected.
+        status, _ = r.raw("POST", "/tokens", TESTER,
+                          {"name": "danny", "token": "othertoken0123456789"})
+        self.assertEqual(status, 409)
+        # Revoke, then it stops working.
+        status, _ = r.raw("DELETE", "/tokens", TESTER, {"name": "danny"})
+        self.assertEqual(status, 200)
+        status, _ = r.raw("GET", "/feed", new_tok)
+        self.assertEqual(status, 401)
+
+    def test_token_registry_guards(self):
+        r = self.relay
+        # Scoped token: 403 on all three.
+        for method, body in (("GET", None),
+                             ("POST", {"name": "x1", "token": "a" * 20}),
+                             ("DELETE", {"name": "tester"})):
+            status, _ = r.raw(method, "/tokens", SCOPED, body)
+            self.assertEqual(status, 403, method)
+        # Bad input.
+        for body in ({"name": "bad name!", "token": "a" * 20},
+                     {"name": "ok", "token": "short"},
+                     {"name": "ok", "token": "has@at0123456789ab"},
+                     {"name": "ok", "token": "has space0123456789"},
+                     {"name": "", "token": "a" * 20}):
+            status, _ = r.raw("POST", "/tokens", TESTER, body)
+            self.assertEqual(status, 400, body)
+        # Cannot revoke env token or self.
+        status, _ = r.raw("DELETE", "/tokens", TESTER, {"name": "scoped"})
+        self.assertEqual(status, 400)
+        status, _ = r.raw("DELETE", "/tokens", TESTER, {"name": "tester"})
+        self.assertEqual(status, 400)
+        status, _ = r.raw("DELETE", "/tokens", TESTER, {"name": "ghost"})
+        self.assertEqual(status, 404)
+
+    def test_token_registry_persistence_reload(self):
+        # Fresh relay process with only env tester + a pre-seeded file.
+        r2 = Relay.__new__(Relay)
+        r2.port = free_port()
+        r2.base = "http://127.0.0.1:%d" % r2.port
+        r2.tmp = tempfile.mkdtemp(prefix="inspecto-relay-test-")
+        r2.audit = os.path.join(r2.tmp, "audit.jsonl")
+        r2.tokens_file = os.path.join(r2.tmp, "tokens.json")
+        with open(r2.tokens_file, "w") as f:
+            json.dump({"persisted": "persistedtoken0123456"}, f)
+        env = dict(os.environ)
+        env.pop("BRIDGE_TOKEN", None)
+        env["BRIDGE_PORT"] = str(r2.port)
+        env["BRIDGE_TOKENS"] = "tester:%s" % TESTER
+        env["BRIDGE_AUDIT_LOG"] = r2.audit
+        env["BRIDGE_TOKENS_FILE"] = r2.tokens_file
+        r2.proc = subprocess.Popen(
+            [sys.executable, SERVER], env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            r2._wait_ready()
+            status, _ = r2.raw("GET", "/feed", "persistedtoken0123456")
+            self.assertEqual(status, 200, "file token survives restart")
+            status, _ = r2.raw("GET", "/feed", TESTER)
+            self.assertEqual(status, 200, "env token still works")
+        finally:
+            r2.stop()
 
     def test_audit_log_hashes_payload_and_stores_no_code(self):
         r = self.relay

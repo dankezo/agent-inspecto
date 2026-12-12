@@ -8,30 +8,31 @@
 
 const DEFAULT_RELAY_URL = "http://127.0.0.1:8791";
 const $ = (id) => document.getElementById(id);
+// Relay base normalization: users paste the dashboard URL
+// (.../bridge/dashboard) as the relay - strip trailing slashes and
+// any trailing /dashboard segments so paths never double up
+// (.../dashboard/dashboard -> bad token).
+function normalizeRelayUrl(u) {
+  return String(u || "").trim()
+    .replace(/([/]+dashboard)+[/]*$/i, "")
+    .replace(/[/]+$/, "");
+}
+
 
 function renderPause(paused) {
   $("paused").checked = Boolean(paused);
-  $("pauseState").textContent = paused
-    ? "PAUSED. Commands are refused with a paused by owner error."
-    : "Running. Any agent with a valid token can run code in any open tab.";
+  $("pauseState").textContent = paused ? "Paused - commands refused." : "Running.";
 }
 
 function renderProxy(summary, failsafe) {
   const s = summary || {};
-  let text;
-  if (!s.active) {
-    text = "Proxy: OFF (browser is direct)";
-  } else if (s.lane) {
-    text = "Proxy: ON - lane " + s.lane + " - gateway " +
-      (s.gatewayHealthy ? "healthy" : "health STALE (turning direct)");
-  } else {
-    text = "Proxy: ON - gateway " +
-      (s.gatewayHealthy ? "healthy" : "health STALE (turning direct)");
-  }
-  $("proxyState").textContent = text;
+  $("proxyState").textContent = !s.active ? "Proxy OFF - direct"
+    : "Proxy ON" + (s.lane ? " - " + s.lane : "") +
+      (s.gatewayHealthy ? "" : " - gateway stale");
+  $("proxyState").classList.toggle("on", Boolean(s.active));
+  $("proxyToggle").checked = Boolean(s.active);
   $("proxyFailsafe").textContent = failsafe
-    ? "Auto-off " + (failsafe.at || "") + ": " + (failsafe.reason || "")
-    : "";
+    ? "Auto-off: " + (failsafe.reason || "") : "";
 }
 
 async function load() {
@@ -43,7 +44,7 @@ async function load() {
   $("instance").value = cfg.inspectoInstance || "main";
   $("autoCapture").checked = Boolean(cfg.inspectoAutoCapture);
   $("floatingEye").checked = cfg.floatingEye !== false;
-  $("relayUrl").value = cfg.relayUrl || DEFAULT_RELAY_URL;
+  $("relayUrl").value = normalizeRelayUrl(cfg.relayUrl) || DEFAULT_RELAY_URL;
   $("token").value = cfg.token || "";
   $("statusText").textContent = "Relay: " + (cfg.lastStatus || "unknown");
   $("lastEvent").textContent = cfg.lastEvent || "None yet.";
@@ -54,13 +55,15 @@ async function load() {
 // One Save for everything in the compact popup: relay, token,
 // instance label and auto-capture.
 $("save").addEventListener("click", async () => {
+  const relayUrl = normalizeRelayUrl($("relayUrl").value) || DEFAULT_RELAY_URL;
+  $("relayUrl").value = relayUrl;
   await chrome.storage.local.set({
-    relayUrl: $("relayUrl").value.trim(),
+    relayUrl,
     token: $("token").value.trim(),
     inspectoInstance: $("instance").value.trim() || "main",
     inspectoAutoCapture: $("autoCapture").checked
   });
-  $("statusText").textContent = "Saved. The background worker picks this up within a few seconds.";
+  $("statusText").textContent = "Saved.";
 });
 
 // Token flow, both directions. The user is an agent user: either the
@@ -90,11 +93,11 @@ $("genToken").addEventListener("click", async () => {
   $("token").value = token;
   setTokenVisible(false);
   await chrome.storage.local.set({
-    relayUrl: $("relayUrl").value.trim() || DEFAULT_RELAY_URL,
+    relayUrl: normalizeRelayUrl($("relayUrl").value) || DEFAULT_RELAY_URL,
     token
   });
   $("statusText").textContent =
-    "Token generated and saved. Copy it into your agent (BRIDGE_TOKEN) and start the relay with the same value.";
+    "Token saved - Copy it into your agent.";
 });
 
 // Copy, hardened for real Edge popups. The value comes from the field
@@ -124,7 +127,7 @@ $("copyToken").addEventListener("click", async () => {
   const token = $("token").value.trim();
   const btn = $("copyToken");
   if (!token) {
-    $("statusText").textContent = "No token yet. Generate one, or paste the token your relay printed.";
+    $("statusText").textContent = "No token yet - Generate or paste one.";
     return;
   }
   let ok = copyViaTextarea(token);
@@ -137,14 +140,14 @@ $("copyToken").addEventListener("click", async () => {
   if (ok) {
     btn.textContent = "Copied";
     setTimeout(() => { btn.textContent = "Copy"; }, 1600);
-    $("statusText").textContent = "Token copied. Paste it into your agent config as BRIDGE_TOKEN.";
+    $("statusText").textContent = "Token copied.";
   } else {
     // Last resort: reveal + select so Ctrl+C works in one step.
     setTokenVisible(true);
     $("token").focus();
     $("token").select();
     btn.textContent = "Copy";
-    $("statusText").textContent = "Copy was blocked. The token is shown and selected - press Ctrl+C.";
+    $("statusText").textContent = "Copy blocked - token shown, press Ctrl+C.";
   }
 });
 
@@ -188,7 +191,7 @@ function agentSetupPrompt(relayUrl, token) {
 
 $("copySetup").addEventListener("click", async () => {
   const btn = $("copySetup");
-  const relayUrl = $("relayUrl").value.trim() || DEFAULT_RELAY_URL;
+  const relayUrl = normalizeRelayUrl($("relayUrl").value) || DEFAULT_RELAY_URL;
   let token = $("token").value.trim();
   if (!token) {
     const bytes = new Uint8Array(32);
@@ -208,14 +211,48 @@ $("copySetup").addEventListener("click", async () => {
     btn.textContent = "Copied - paste to your agent";
     setTimeout(() => { btn.textContent = "Copy agent setup"; }, 2200);
     $("statusText").textContent =
-      "Setup prompt copied with your relay and token. Paste it to any agent - it does the rest.";
+      "Setup prompt copied - paste it to your agent.";
   } else {
-    $("statusText").textContent = "Copy was blocked. Try again, or copy the token and relay by hand.";
+    $("statusText").textContent = "Copy blocked - try again.";
   }
 });
 
 $("floatingEye").addEventListener("change", async () => {
-  await chrome.storage.local.set({ floatingEye: $("floatingEye").checked });
+  const on = $("floatingEye").checked;
+  await chrome.storage.local.set({ floatingEye: on });
+  if (on) {
+    // Tabs opened before install/reload never got the content script;
+    // ask the worker to inject the eye into every open tab now.
+    try {
+      const r = await chrome.runtime.sendMessage({ type: "inspecto-inject-eye" });
+      $("statusText").textContent = r && r.ok
+        ? "Floating eye on (" + r.injected + " tabs)."
+        : "Floating eye on.";
+    } catch {
+      $("statusText").textContent = "Floating eye on.";
+    }
+  } else {
+    $("statusText").textContent = "Floating eye off.";
+  }
+});
+
+$("openSidebar").addEventListener("click", async () => {
+  try {
+    if (chrome.sidePanel && chrome.sidePanel.open) {
+      const win = await chrome.windows.getCurrent();
+      await chrome.sidePanel.open({ windowId: win.id });
+      $("statusText").textContent = "Sidebar opened.";
+    } else if (typeof browser !== "undefined" && browser.sidebarAction) {
+      await browser.sidebarAction.open();
+      $("statusText").textContent = "Sidebar opened.";
+    } else {
+      $("statusText").textContent =
+        "No sidebar API in this browser.";
+    }
+  } catch (e) {
+    $("statusText").textContent = "Sidebar could not open: " +
+      String((e && e.message) || e) + " - right-click a page and pick Open Inspecto sidebar.";
+  }
 });
 
 $("paused").addEventListener("change", async () => {
@@ -223,22 +260,45 @@ $("paused").addEventListener("change", async () => {
   renderPause($("paused").checked);
 });
 
-// v3.2.6: the owner's emergency brake. Clears the browser proxy
-// settings from the popup itself (immediate, no worker round-trip),
-// then stamps the kill key so the background worker stands down and
-// its watchdog cannot re-apply the PAC.
-$("proxyOff").addEventListener("click", async () => {
-  try { await chrome.proxy.settings.clear({ scope: "regular" }); } catch { /* reported below */ }
-  try {
-    await chrome.privacy.network.webRTCIPHandlingPolicy.clear({ scope: "regular" });
-  } catch { /* not available everywhere */ }
-  const offSummary = { active: false, lane: null, gatewayHealthy: false, updatedAt: Date.now() };
-  await chrome.storage.local.set({
-    inspectoProxyOff: Date.now(),
-    inspectoProxy: offSummary
-  });
-  renderProxy(offSummary, null);
-  $("statusText").textContent = "Proxy cleared. The browser is direct now.";
+// One proxy toggle. ON: the worker probes the gateway first and
+// only applies the PAC if it answers (fail-safe); failure snaps
+// the toggle back OFF with one short line. OFF: clear the browser
+// proxy settings from the popup itself (immediate), then stamp
+// the kill key so the worker stands down.
+$("proxyToggle").addEventListener("change", async () => {
+  const tgl = $("proxyToggle");
+  if (!tgl.checked) {
+    try { await chrome.proxy.settings.clear({ scope: "regular" }); } catch { /* best effort */ }
+    try {
+      await chrome.privacy.network.webRTCIPHandlingPolicy.clear({ scope: "regular" });
+    } catch { /* not available everywhere */ }
+    const offSummary = { active: false, lane: null, gatewayHealthy: false, updatedAt: Date.now() };
+    await chrome.storage.local.set({
+      inspectoProxyOff: Date.now(),
+      inspectoProxy: offSummary
+    });
+    renderProxy(offSummary, null);
+    $("statusText").textContent = "Proxy off - browser direct.";
+    return;
+  }
+  tgl.disabled = true;
+  $("proxyState").textContent = "Proxy - probing gateway...";
+  let resp = null;
+  try { resp = await chrome.runtime.sendMessage({ type: "inspecto-proxy-on" }); }
+  catch { resp = null; }
+  tgl.disabled = false;
+  const cfg = await chrome.storage.local.get(["inspectoProxy", "lastProxyFailsafe"]);
+  if (resp && resp.ok) {
+    renderProxy(cfg.inspectoProxy || { active: true, gatewayHealthy: true },
+                cfg.lastProxyFailsafe);
+    $("statusText").textContent = "Proxy ON.";
+  } else {
+    renderProxy(cfg.inspectoProxy, null);
+    tgl.checked = false;
+    $("proxyFailsafe").textContent =
+      "Gateway not answering at 127.0.0.1:18080 - start Inspecto Gateway first.";
+    $("statusText").textContent = "Proxy stayed OFF.";
+  }
 });
 
 load();
@@ -258,7 +318,7 @@ function detectStackLine() {
 async function loadStack() {
   try { $("stackLine").textContent = detectStackLine(); } catch { $("stackLine").textContent = "unknown stack"; }
   const cfg = await chrome.storage.local.get(["relayUrl", "token"]);
-  const base = (cfg.relayUrl || DEFAULT_RELAY_URL).replace(/\/$/, "");
+  const base = normalizeRelayUrl(cfg.relayUrl) || DEFAULT_RELAY_URL;
   // Token rides in the URL fragment: browsers never send fragments
   // to a server, and the dashboard scrubs it from the address bar.
   $("dashLink").href = base + "/dashboard" +

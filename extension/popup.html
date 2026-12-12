@@ -54,8 +54,7 @@
   .eyebtn.shown{ color:var(--accent); }
   .eyebtn.shown .slash{ display:block; }
   .tokenrow{ display:flex; align-items:center; gap:8px; margin-top:7px; }
-  .tokenrow .hint{ flex:1; min-width:0; font-size:11.5px; color:var(--muted); }
-  .relayhint{ margin:5px 0 0 52px; font-size:11.5px; line-height:1.45; color:var(--muted); }
+  .tokenrow{ justify-content:flex-end; }
   .tokenrow button{ flex:none; padding:6px 10px; font-size:12.5px; }
   .subrow{ display:flex; align-items:center; gap:8px; margin-top:9px; font-size:12.5px; }
   .subrow .inst{ display:flex; align-items:center; gap:6px; }
@@ -67,9 +66,27 @@
   .bar .grow{ flex:1; min-width:0; word-break:break-word; }
   .bar .pstate{ font-weight:700; color:var(--text); }
   .bar .pfail{ font-size:11.5px; color:#d8c49a; }
-  button.danger{ flex:none; padding:6px 10px; font-size:12.5px;
-    background:#3a0d14; border-color:#7f1d2d; color:#fda4af; font-weight:700; }
-  button.danger:hover{ border-color:#e11d48; color:#ffe4e6; }
+  .bar .pstate.on{ color:var(--accent); }
+  /* twin boxes: Floating eye / Sidebar, equal, neutral */
+  .twin{ display:flex; gap:8px; margin-top:8px; }
+  .twin .box{ flex:1; min-width:0; display:flex; align-items:center; justify-content:center;
+    gap:8px; padding:9px 8px; border:1px solid var(--line); border-radius:6px;
+    background:var(--panel); color:var(--body); font:600 13px system-ui,sans-serif; }
+  button.box{ cursor:pointer; }
+  button.box:hover{ border-color:var(--accent); color:var(--text); }
+  .twin label.box{ cursor:pointer; }
+  /* on/off switch */
+  .switch{ position:relative; flex:none; width:38px; height:22px; display:inline-block; }
+  .switch input{ position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; }
+  .switch .track{ position:absolute; inset:0; border-radius:999px; background:#1c2b21;
+    border:1px solid var(--line2); transition:background .18s,border-color .18s; pointer-events:none; }
+  .switch .track::after{ content:""; position:absolute; top:2px; left:2px; width:16px; height:16px;
+    border-radius:50%; background:#8aa695; transition:transform .18s,background .18s; }
+  .switch input:checked + .track{ background:#0a2e1a; border-color:var(--accent); }
+  .switch input:checked + .track::after{ transform:translateX(16px); background:var(--accent); }
+  .switch input:focus-visible + .track{ outline:2px solid var(--accent); outline-offset:2px; }
+  .switch input:disabled{ cursor:default; }
+  .switch input:disabled + .track{ opacity:.5; }
   .pause{ border-color:#7f1d2d; background:#160a0d; }
   .pause label{ font-weight:700; color:#fda4af; flex:none; cursor:pointer; }
   .pause #pauseState{ color:var(--muted); font-size:12px; }
@@ -104,27 +121,28 @@
     </svg>
     <div>
       <h1>Agent <span>Inspecto</span></h1>
-      <p class="tag">F12 for agents - v3.2.11</p>
+      <p class="tag">F12 for agents - v3.2.12</p>
     </div>
     <div class="stack" id="stackLine">detecting...</div>
   </div>
 
   <div class="actions">
     <button id="copySetup" class="primary" data-tip="Copy a ready prompt for any agent: it sets up the relay and MCP with your relay and token, then tells you the 2 clicks left">Copy agent setup</button>
-    <a class="dash" id="dashLink" href="#" target="_blank" rel="noopener" data-tip="Full dashboard, signed in for you: the token rides in the URL fragment, which browsers never send to a server">Live Console</a>
+    <a class="dash" id="dashLink" href="#" target="_blank" rel="noopener" data-tip="Full dashboard: the token rides in the URL fragment (never sent to a server) and is auto-filled on the entry screen, where you can check or change it">Live Console</a>
   </div>
-  <div class="bar" style="margin-top:8px">
-    <label data-tip="The living eye pinned to every page corner - click it for status, pause and console. Drag to move, double-click to shrink" style="font-weight:600;color:var(--text);cursor:pointer"><input type="checkbox" id="floatingEye"> Floating eye</label>
-    <span class="grow" style="color:var(--muted);font-size:12px">Click the eye on any page for status, pause and console.</span>
+  <div class="twin">
+    <label class="box" data-tip="Living eye on every page - click it for status, pause and console. Drag to move, double-click to shrink">Floating eye
+      <span class="switch"><input type="checkbox" id="floatingEye" aria-label="Floating eye"><span class="track"></span></span>
+    </label>
+    <button class="box" id="openSidebar" type="button" data-tip="Open the Inspecto sidebar: living eye, stats and the live command stream">Sidebar</button>
   </div>
 
   <div class="status" id="status" data-tip="Relay connection state, updated live"><span class="dot"></span><span id="statusText">Relay: unknown</span></div>
 
   <div class="row">
     <label for="relayUrl">Relay</label>
-    <input type="text" id="relayUrl" placeholder="http://127.0.0.1:8791" data-tip="Relay address - http on localhost never leaves this machine; https for a relay on another machine">
+    <input type="text" id="relayUrl" placeholder="http://127.0.0.1:8791" data-tip="Relay address. Localhost http never leaves this machine; https (BRIDGE_TLS=1) only for a relay elsewhere - accept its self-signed cert once">
   </div>
-  <p class="relayhint">Localhost http never leaves this machine. https (<code>BRIDGE_TLS=1</code>) only for a relay elsewhere - accept its self-signed cert once.</p>
   <div class="row">
     <label for="token">Token</label>
     <span class="tokenfield">
@@ -139,7 +157,6 @@
     </span>
   </div>
   <div class="tokenrow">
-    <span class="hint">Generate here and copy it into your agent, or paste the token your relay printed.</span>
     <button id="genToken" type="button" data-tip="Mint a fresh token here - saved instantly, then copy it into your agent">Generate</button>
     <button id="copyToken" type="button" data-tip="Copy the token to paste into your agent config">Copy</button>
   </div>
@@ -152,23 +169,23 @@
 
   <div class="bar">
     <div class="grow">
-      <span class="pstate" id="proxyState">Proxy: unknown</span>
+      <span class="pstate" id="proxyState">Proxy OFF</span>
       <div class="pfail" id="proxyFailsafe"></div>
     </div>
-    <button id="proxyOff" class="danger" data-tip="Emergency brake: clear the proxy now, browser goes direct">Turn proxy OFF</button>
+    <span class="switch" data-tip="Route the browser through the local Inspecto Gateway (sing-box on 127.0.0.1:18080). Only turns on if the gateway answers; turns itself off if the gateway stops"><input type="checkbox" id="proxyToggle" aria-label="Proxy"><span class="track"></span></span>
   </div>
 
   <div class="bar pause">
     <label data-tip="Stop every agent command instantly - your kill switch"><input type="checkbox" id="paused"> PAUSE</label>
-    <span class="grow" id="pauseState">Running. Any agent with a valid token can run code in any open tab.</span>
+    <span class="grow" id="pauseState">Running.</span>
   </div>
 
   <div class="lastevent" id="lastEventWrap" data-tip="The most recent command your agent ran"><b>last</b> <span id="lastEvent">None yet.</span></div>
 
   <details>
     <summary data-tip="Who can do what with a token, and the proxy safety net">Trust model and proxy fail-safe</summary>
-    <p>There is no per-site gate. Any holder of a valid token can run JavaScript in any open http/https tab. You control the tokens and the pause switch above.</p>
-    <p>Turn proxy OFF clears the browser proxy settings immediately and stands the worker down. The proxy also turns itself off if the gateway stops answering.</p>
+    <p>No per-site gate: any valid token can run JS in any open tab. You control the tokens and PAUSE.</p>
+    <p>Proxy off = browser direct, immediately. It also auto-offs if the gateway stops answering.</p>
   </details>
 
   <script src="popup.js"></script>

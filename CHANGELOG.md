@@ -4,6 +4,23 @@ All notable changes to Agent Inspecto. Versions before the public
 release were developed privately; dates are the original release
 dates.
 
+## 3.2.12 - 2026-12-12
+
+- Live Console always opens on its token gate: the popup token is
+  auto-filled and editable instead of silently signing in, and a
+  Change token button in the dashboard header reopens the gate
+  prefilled to switch tokens
+- Dashboard proxy buttons (Exit Gateway / Direct / Proxy off /
+  Check IP) now show queued/failed feedback instead of failing
+  silently
+- Sidebar is back (side panel + right-click menu + popup button),
+  next to the floating eye - living eye, stats, live command stream
+- Popup proxy control can turn the proxy ON (green when active);
+  the worker probes the gateway first and the proxy stays OFF with
+  a plain explanation when the gateway is not answering
+- Floating eye is injected into already-open tabs on install,
+  worker startup and toggle-on, not only on page load
+
 ## 3.2.11 - 2026-12-11
 
 - One canonical agent setup prompt everywhere: Pages "For agents"

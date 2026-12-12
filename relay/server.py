@@ -38,6 +38,12 @@ A scoped token's command is rejected with HTTP 403 when its target
 allowlist. Commands with no checkable target from a scoped token are
 also rejected (fail closed), except "tabs", which carries no target.
 Tokens must not contain "@" or "," (hex tokens are fine).
+Runtime tokens: an unscoped token can register more unscoped tokens
+from the dashboard (POST /tokens {name, token}); they persist to
+BRIDGE_TOKENS_FILE (default tokens.json next to this file, mode 600)
+and merge with env tokens at startup. GET /tokens lists names only;
+DELETE /tokens {name} revokes a file token (never env, never self).
+Scoped tokens get 403 on all three.
 
 Every command is appended to a JSONL audit log as
 {ts, agent, type, originPattern, codeHash} where codeHash is the sha256
@@ -72,6 +78,9 @@ from urllib.parse import parse_qs, urlparse
 VERSION = "3.2.10"
 PORT = int(os.environ.get("BRIDGE_PORT", "8791"))
 POLL_WAIT_SECONDS = 25
+TOKENS_FILE = os.environ.get("BRIDGE_TOKENS_FILE") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "tokens.json"
+)
 AUDIT_PATH = os.environ.get("BRIDGE_AUDIT_LOG") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "audit.log.jsonl"
 )
@@ -96,19 +105,64 @@ PARAM_KEYS = (
 _ENTRY_START = re.compile(r"^[A-Za-z0-9_.\-]+:[^:/@\s]+(@.*)?$")
 
 
+def _load_file_tokens():
+    """{name: token} persisted by POST /tokens; {} when absent/bad."""
+    try:
+        with open(TOKENS_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            return {str(k): str(v) for k, v in data.items()
+                    if _valid_token_name(str(k)) and _valid_token_value(str(v))}
+    except Exception:
+        pass
+    return {}
+
+
+def _valid_token_name(name):
+    return bool(re.fullmatch(r"[A-Za-z0-9_-]{1,32}", name or ""))
+
+
+def _valid_token_value(tok):
+    return (16 <= len(tok or "") <= 256
+            and not any(c in tok for c in "@,")
+            and not any(c.isspace() for c in tok))
+
+
+def _save_file_tokens(mapping):
+    """Atomic write, mode 600 (the file holds live secrets)."""
+    tmp = TOKENS_FILE + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(mapping, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, TOKENS_FILE)
+    try:
+        os.chmod(TOKENS_FILE, 0o600)
+    except OSError:
+        pass
+
+
 def _load_tokens():
-    """token -> {"name": str, "origins": None (all) or [origin, ...]}"""
+    """token -> {"name", "origins": None (all) or [..], "source"}"""
     agents = _parse_tokens(os.environ.get("BRIDGE_TOKENS", ""))
+    for info in agents.values():
+        info["source"] = "env"
     single = os.environ.get("BRIDGE_TOKEN", "")
     if single:
-        agents[single] = {"name": "default", "origins": None}
+        agents[single] = {"name": "default", "origins": None,
+                          "source": "env"}
+    for name, tok in _load_file_tokens().items():
+        # Env wins on collision: a file entry can never shadow env.
+        agents.setdefault(tok, {"name": name, "origins": None,
+                                "source": "file"})
     generated = None
     if not agents:
         # No token configured: mint one for this run. The user never
         # has to invent a token - main() prints it with a paste-ready
         # agent config and the two lines for the extension popup.
         generated = secrets.token_hex(32)
-        agents[generated] = {"name": "default", "origins": None}
+        agents[generated] = {"name": "default", "origins": None,
+                             "source": "generated"}
     return agents, generated
 
 
@@ -229,9 +283,9 @@ class Handler(BaseHTTPRequestHandler):
         given = self.headers.get("X-Bridge-Token") or (qs.get("token") or [None])[0]
         if given is None:
             return None
-        for tok, info in TOKENS.items():
+        for tok, info in list(TOKENS.items()):
             if secrets.compare_digest(given, tok):
-                return info
+                return dict(info, _token=tok)
         return None
 
     def _send_json(self, code, obj):
@@ -274,6 +328,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._sessions()
         if path == "/feed":
             return self._feed()
+        if path == "/tokens":
+            return self._tokens_list(agent)
         if path.startswith("/result/"):
             return self._get_result(path[len("/result/"):])
         return self._send_json(404, {"error": "not found"})
@@ -308,7 +364,91 @@ class Handler(BaseHTTPRequestHandler):
             return self._cmd(agent, body)
         if path == "/result":
             return self._store_result(body)
+        if path == "/tokens":
+            return self._tokens_add(agent, body)
         return self._send_json(404, {"error": "not found"})
+
+    def do_DELETE(self):
+        parsed = urlparse(self.path)
+        path = _route_path(parsed.path)
+        agent = self._agent(parsed)
+        if agent is None:
+            return self._send_json(401, {"error": "bad token"})
+        try:
+            body = _read_json(self)
+        except Exception as e:
+            return self._send_json(400, {"error": "bad json: " + str(e)})
+        if path == "/tokens":
+            return self._tokens_revoke(agent, body)
+        return self._send_json(404, {"error": "not found"})
+
+    # -- runtime token registry (dashboard-managed) ----------------
+    def _tokens_guard(self, agent):
+        if agent.get("origins") is not None:
+            self._send_json(403, {"error": "scoped tokens cannot manage tokens"})
+            return False
+        return True
+
+    def _tokens_list(self, agent):
+        if not self._tokens_guard(agent):
+            return
+        out = [{"name": info["name"],
+                "scoped": info.get("origins") is not None,
+                "source": info.get("source", "env")}
+               for info in TOKENS.values()]
+        out.sort(key=lambda x: x["name"])
+        self._send_json(200, {"tokens": out})
+
+    def _tokens_add(self, agent, body):
+        if not self._tokens_guard(agent):
+            return
+        name = str(body.get("name") or "").strip()
+        tok = str(body.get("token") or "").strip()
+        if not _valid_token_name(name):
+            return self._send_json(400, {"error": "name must be 1-32 chars: letters, digits, - or _"})
+        if not _valid_token_value(tok):
+            return self._send_json(400, {"error": "token must be 16-256 chars, no @, comma or spaces"})
+        with _lock:
+            if tok in TOKENS:
+                return self._send_json(409, {"error": "that token is already registered"})
+            if any(i["name"] == name for i in TOKENS.values()):
+                return self._send_json(409, {"error": "a token named " + name + " already exists"})
+            mapping = _load_file_tokens()
+            mapping[name] = tok
+            try:
+                _save_file_tokens(mapping)
+            except OSError as e:
+                return self._send_json(500, {"error": "could not persist token: " + str(e)})
+            TOKENS[tok] = {"name": name, "origins": None, "source": "file"}
+        _audit(agent["name"], "token_add", name, name)
+        self._send_json(200, {"ok": True, "name": name})
+
+    def _tokens_revoke(self, agent, body):
+        if not self._tokens_guard(agent):
+            return
+        name = str(body.get("name") or "").strip()
+        with _lock:
+            target = None
+            for tok, info in TOKENS.items():
+                if info["name"] == name:
+                    target = (tok, info)
+                    break
+            if target is None:
+                return self._send_json(404, {"error": "no token named " + name})
+            tok, info = target
+            if tok == agent.get("_token"):
+                return self._send_json(400, {"error": "cannot revoke the token you are using"})
+            if info.get("source") != "file":
+                return self._send_json(400, {"error": "env tokens cannot be revoked here - remove them from the relay config"})
+            mapping = _load_file_tokens()
+            mapping.pop(name, None)
+            try:
+                _save_file_tokens(mapping)
+            except OSError as e:
+                return self._send_json(500, {"error": "could not persist revoke: " + str(e)})
+            TOKENS.pop(tok, None)
+        _audit(agent["name"], "token_revoke", name, name)
+        self._send_json(200, {"ok": True, "name": name})
 
     def _sessions(self):
         now = datetime.now().timestamp()
