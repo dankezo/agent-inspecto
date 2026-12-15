@@ -18,18 +18,6 @@
    "strict_min_version": "109.0"
   }
  },
- "content_scripts": [
-  {
-   "js": [
-    "floating.js"
-   ],
-   "matches": [
-    "http://*/*",
-    "https://*/*"
-   ],
-   "run_at": "document_idle"
-  }
- ],
  "description": "F12 for agents (Firefox build): run JS, inspect storage, read network/HAR and cookies in your open tabs on behalf of token-authenticated agents via a relay. Capture and interception use the Chromium debugger protocol where available; on Firefox the scripting route is used and those features report themselves unavailable in sysinfo.",
  "host_permissions": [
   "<all_urls>"
@@ -50,13 +38,39 @@
   "cookies",
   "webRequest",
   "webNavigation",
+  "idle",
   "clipboardWrite",
-  "contextMenus"
+  "contextMenus",
+  "downloads"
+ ],
+ "version": "3.10.0",
+ "content_scripts": [
+  {
+   "matches": [
+    "http://*/*",
+    "https://*/*"
+   ],
+   "js": [
+    "floating.js"
+   ],
+   "run_at": "document_idle"
+  }
  ],
  "sidebar_action": {
   "default_icon": "icons/icon32.png",
   "default_panel": "sidebar.html",
   "default_title": "Agent Inspecto"
  },
- "version": "3.2.12"
+ "web_accessible_resources": [
+  {
+   "resources": [
+    "galaxy-iris.gif",
+    "galaxy-iris.png"
+   ],
+   "matches": [
+    "http://*/*",
+    "https://*/*"
+   ]
+  }
+ ]
 }

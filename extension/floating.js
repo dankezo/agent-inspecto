@@ -14,6 +14,13 @@
   window.__inspectoFloatingEye = true;
   if (!/^https?:$/.test(location.protocol)) return;
 
+  /* Counter display cap: anything past 9999 reads "9999+" so a
+     lifetime counter never blows out its cell. Display only. */
+  function fmtCount(n) {
+    var v = Math.floor(Number(n));
+    if (!isFinite(v) || v < 0) v = 0;
+    return v > 9999 ? "9999+" : String(v);
+  }
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var host = null, root = null, els = {};
   var state = {};
@@ -38,6 +45,11 @@
     ".iris{position:absolute;left:50%;top:50%;width:42%;aspect-ratio:1;border-radius:50%;",
     "  will-change:transform;transform:translate(-50%,-50%);",
     "  background:radial-gradient(circle at 38% 34%,#86efac 0 6%,#22c55e 28%,#15803d 58%,#052e16 100%)}",
+    ".galaxy{position:absolute;inset:0;border-radius:50%;opacity:0;transition:opacity .6s ease;pointer-events:none;background-size:cover;background-position:center}",
+    ".eye.wand .galaxy{opacity:1}",
+    ".veins{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s ease;pointer-events:none}",
+    ".eye.wand .veins{opacity:.5;animation:vein-glow 3.4s ease-in-out infinite}",
+    "@keyframes vein-glow{0%,100%{opacity:.32;filter:drop-shadow(0 0 1px rgba(61,220,151,.45))}50%{opacity:.62;filter:drop-shadow(0 0 3px rgba(61,220,151,.9))}}",
     ".pupil{position:absolute;left:50%;top:50%;width:42%;aspect-ratio:1;border-radius:50%;",
     "  background:#020604;transform:translate(-50%,-50%)}",
     ".glint{position:absolute;left:30%;top:22%;width:20%;aspect-ratio:1;border-radius:50%;",
@@ -101,12 +113,13 @@
     ".bubble.show{opacity:1;transform:none}",
     ".wrap.flip .bubble{right:auto;left:0}",
     ".wrap.below .bubble{bottom:auto;top:calc(100% + 20px)}",
-    ".countbadge{position:absolute;z-index:2;left:-3px;bottom:-3px;min-width:18px;height:16px;",
+    ".countbadge{position:absolute;z-index:2;left:-3px;bottom:-3px;min-width:18px;height:16px;white-space:nowrap;",
     "  padding:0 4px;border-radius:0;background:#22c55e;color:#04150b;",
     "  border:2px solid #04070a;font:800 10px/12px system-ui,sans-serif;",
     "  text-align:center;pointer-events:none}",
     "@media (prefers-reduced-motion:reduce){",
-    "  .eye,.box,.bubble{transition:none}.eye.enter,.eye.running .ring{animation:none}}"
+    "  .eye,.box,.bubble{transition:none}.eye.enter,.eye.running .ring{animation:none}",
+    "  .eye.wand .veins{animation:none;opacity:.35}}"
   ].join("\n");
 
   function build() {
@@ -134,11 +147,13 @@
       '    <button class="b-console primary" type="button">Live Console</button>' +
       "  </div>" +
       '  <div class="foot"><button class="b-shrink" type="button">Shrink eye</button>' +
+      '  <button class="b-reset" type="button" title="Reset the command and error counters to 0">Reset counters</button>' +
       '  <button class="b-hide" type="button">Hide eye</button></div>' +
       "</div>" +
       '<div class="eye enter" role="button" tabindex="0" aria-label="Agent Inspecto - click for status, drag to move">' +
       '  <div class="ring"></div><div class="countbadge">0</div><div class="sclera">' +
-      '    <div class="iris"><div class="pupil"></div><div class="glint"></div></div>' +
+      '    <svg class="veins" viewBox="0 0 144 90" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#16a34a" stroke-linecap="round"><path d="M3 50 C14 46 24 52 36 47 C44 44 50 44 56 45" stroke-width="2"/><path d="M20 48 C26 42 34 40 45 34" stroke-width="1.2"/><path d="M30 43 C35 38 41 36 48 35" stroke-width="0.9"/><path d="M24 49 C30 55 38 56 49 60" stroke-width="1.2"/><path d="M141 40 C130 44 120 38 108 43 C100 46 94 46 88 45" stroke-width="2"/><path d="M124 42 C118 48 110 50 99 56" stroke-width="1.2"/><path d="M114 47 C109 52 103 54 96 55" stroke-width="0.9"/><path d="M120 41 C114 35 106 34 95 30" stroke-width="1.2"/><path d="M61 4 C66 12 66 20 68 28" stroke-width="1.1"/><path d="M83 86 C78 78 78 70 76 62" stroke-width="1.1"/></g></svg>' +
+      '    <div class="iris"><div class="galaxy"></div><div class="pupil"></div><div class="glint"></div></div>' +
       '    <div class="lid"></div>' +
       '  </div><div class="dot"></div>' +
       "</div>";
@@ -147,6 +162,7 @@
       wrap: wrap,
       eye: wrap.querySelector(".eye"),
       iris: wrap.querySelector(".iris"),
+      galaxy: wrap.querySelector(".galaxy"),
       box: wrap.querySelector(".box"),
       sdot: wrap.querySelector(".sdot"),
       stext: wrap.querySelector(".stext"),
@@ -200,6 +216,19 @@
     els.eye.classList.toggle("paused", st === "paused");
     els.eye.classList.toggle("offline", st === "offline");
     els.eye.classList.toggle("running", st === "running");
+    var wandOn = Boolean(state.inspectoWandAwake);
+    els.eye.classList.toggle("wand", wandOn);
+    if (els.galaxy) {
+      var gif = "";
+      if (wandOn && typeof chrome !== "undefined" && chrome.runtime &&
+          chrome.runtime.getURL) {
+        gif = "url(" + chrome.runtime.getURL(
+          reduced ? "galaxy-iris.png" : "galaxy-iris.gif") + ")";
+      }
+      if (els.galaxy.style.backgroundImage !== gif) {
+        els.galaxy.style.backgroundImage = gif;
+      }
+    }
     els.wrap.classList.toggle("mini", Boolean(state.floatingEyeMini));
     els.shrink.textContent = state.floatingEyeMini ? "Grow eye" : "Shrink eye";
     els.sdot.className = "sdot" + (st === "offline" ? " off" : st === "paused" ? " pause" : "");
@@ -226,8 +255,8 @@
       els.last.textContent = state.lastEvent || "No commands yet.";
     }
     var stats = state.activityStats || {};
-    els.count.textContent = stats.count || 0;
-    els.badge.textContent = stats.count || 0;
+    els.count.textContent = fmtCount(stats.count);
+    els.badge.textContent = fmtCount(stats.count);
     // Live bubble: newest command, updates in place while commands
     // keep coming, fades a few seconds after the last one.
     if (last && last.ts && bubbleSeenTs === 0 &&
@@ -253,7 +282,7 @@
       els.bubble.classList.add("show");
     }
     els.avg.textContent = stats.avgLatencyMs != null ? stats.avgLatencyMs + "ms" : "-";
-    els.err.textContent = stats.errors || 0;
+    els.err.textContent = fmtCount(stats.errors);
     els.pause.textContent = state.paused ? "Resume agent" : "Pause agent";
     els.pause.classList.toggle("warn", !state.paused);
     els.pause.classList.toggle("primary", Boolean(state.paused));
@@ -368,6 +397,24 @@
       try { chrome.storage.local.set({ floatingEyeMini: mini }); } catch (e) {}
       render(); place();
     });
+    els.wrap.querySelector(".b-reset").addEventListener("click", function (ev) {
+      var btn = ev.currentTarget;
+      var done = function () {
+        btn.textContent = "Reset done";
+        setTimeout(function () { btn.textContent = "Reset counters"; }, 1600);
+      };
+      try {
+        var p = chrome.runtime.sendMessage(
+          { type: "inspecto-reset-counters" });
+        if (p && p.then) p.then(done, function () {
+          // Worker unreachable: zero the stored counters directly.
+          try { chrome.storage.local.set({ activityStats:
+            { count: 0, errors: 0, totalMs: 0, avgLatencyMs: null } }); }
+          catch (e) {}
+          done();
+        }); else done();
+      } catch (e) { done(); }
+    });
     els.wrap.querySelector(".b-hide").addEventListener("click", function () {
       try { chrome.storage.local.set({ floatingEye: false }); } catch (e) {}
       teardown();
@@ -376,7 +423,7 @@
 
   var KEYS = ["floatingEye", "floatingEyePos", "floatingEyeMini", "paused",
               "lastStatus", "lastEvent", "activityLog", "activityStats",
-              "agentRunning", "relayUrl", "token"];
+              "agentRunning", "relayUrl", "token", "inspectoWandAwake"];
   function sync() {
     // Default ON: the eye is the product's face and the owner
     // installed a devtool on purpose. Popup toggle / Hide eye in

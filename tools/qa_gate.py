@@ -70,8 +70,10 @@ def strip_noise(src):
     src = re.sub(r"/\*.*?\*/", " ", src, flags=re.S)
     src = re.sub(r"(?<!:)//[^\n]*", " ", src)
     src = re.sub(r"`(?:\\.|[^`\\])*`", "``", src)
-    src = re.sub(r"'(?:\\.|[^'\\])*'", "''", src)
+    # Double-quoted first: an apostrophe inside a "..." string must not
+    # start a fake single-quoted span that eats real code.
     src = re.sub(r'"(?:\\.|[^"\\])*"', '""', src)
+    src = re.sub(r"'(?:\\.|[^'\\])*'", "''", src)
     return src
 
 
@@ -79,6 +81,9 @@ for name, src0 in (("background.js", bg), ("popup.js", popup_js)):
     src = strip_noise(src0)
     defined = set(re.findall(r"(?:async\s+)?function\s+([A-Za-z_$][\w$]*)", src))
     defined |= set(re.findall(r"(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=", src))
+    # Destructured bindings: const { wake, release } = await ...
+    for group in re.findall(r"(?:const|let|var)\s*\{([^}]*)\}\s*=", src):
+        defined |= set(re.findall(r"([A-Za-z_$][\w$]*)\s*(?:,|$)", group))
     for plist in re.findall(r"\(([^()]*)\)\s*=>", src):
         defined |= set(re.findall(r"([A-Za-z_$][\w$]*)", plist))
     for plist in re.findall(r"function\s*\w*\s*\(([^()]*)\)", src):
@@ -87,7 +92,7 @@ for name, src0 in (("background.js", bg), ("popup.js", popup_js)):
     called = set(re.findall(r"(?<![\w$.])([a-z][\w$]*)\s*\(", src))
     missing = sorted(c for c in called - defined - BUILTINS
                      if c not in ("if", "for", "while", "switch", "catch",
-                                  "function", "return", "typeof", "new"))
+                                  "function", "return", "typeof", "new", "of"))
     check(not missing, "no undefined calls in " + name,
           "missing: " + ", ".join(missing) if missing else "")
 
@@ -99,16 +104,19 @@ for label, src in (("client VERSION", client), ("mcp VERSION", mcp)):
     m = re.search(r'VERSION = "([\d.]+)"', src)
     check(m and m.group(1) == mv, label + " == " + mv,
           "found " + (m.group(1) if m else "none"))
-# Relay version moves only on a deliberate relay release (3.2.10 added
-# opt-in TLS); wire
-# compatibility is enforced by the type-parity checks in section 5,
-# not by version equality). This pin makes the exception explicit and
-# guarded: if the relay version ever moves without a deliberate
-# release decision recorded here, the gate fails.
-DEPLOYED_RELAY_VERSION = "3.2.10"
+# Relay source moved to 3.8.0 with Tier 1 (ack/cancel/heartbeat are
+# wire additions; old extensions keep working because /poll and
+# /result shapes are unchanged). It is NOT deployed: production relay
+# still runs its deployed version until the owner verifies on real Edge
+# and orders the deploy. This pin makes that deliberate: if the relay
+# version moves again without a release decision recorded here, the
+# gate fails.
+# Pin tracks relay SOURCE version (3.10.0 leap oracles);
+# production deploy still needs owner verification + order.
+DEPLOYED_RELAY_VERSION = "3.10.0"
 m = re.search(r'VERSION = "([\d.]+)"', relay)
 check(m and m.group(1) == DEPLOYED_RELAY_VERSION,
-      "relay VERSION pinned at deployed " + DEPLOYED_RELAY_VERSION,
+      "relay VERSION pinned at source " + DEPLOYED_RELAY_VERSION,
       "found " + (m.group(1) if m else "none"))
 check("getManifest().version" in bg, "extension VERSION comes from manifest")
 check(('v' + mv) in (ROOT / "extension/popup.html").read_text(),
@@ -123,8 +131,8 @@ if gw is None:
           "not present (maintainer-local file)")
 else:
     sel = next(o for o in gw["outbounds"] if o.get("type") == "selector")
-    check(("/proxies/" + sel["tag"]) in bg,
-          "clash group name matches config", "config tag=" + sel["tag"])
+    check(("/proxies/" + sel["tag"]) in bg, "clash group name matches config",
+          "config tag=" + sel["tag"])
     check(gw["experimental"]["clash_api"]["external_controller"] in bg,
           "clash API address matches config")
     inb = next(i for i in gw["inbounds"] if i.get("listen_port"))
@@ -139,16 +147,25 @@ handlers = set(re.findall(r"^\s*(\w+):\s*h\w+,?$", hblock, re.M)) | {"intercept"
 check(known == handlers, "relay types == extension handlers",
       "diff: " + str(known ^ handlers) if known != handlers else
       str(len(known)) + " types")
-cli_subs = set(re.findall(r'add_parser\("([\w-]+)"', client)) - {"sessions"}
-loop = re.search(r"for name in \(([^)]*)\):\s*\n\s*p = sub\.add_parser\(name", client)
-if loop:
+# Relay-native subcommands (no extension command type): sessions/
+# cancel/watch/pack-verify, plus multi-agent lite agent-* (/agents/*).
+cli_subs = set(re.findall(r'add_parser\("([\w-]+)"', client)) - {
+    "sessions", "cancel", "watch", "pack-verify",
+    "agent-task-create", "agent-task-claim", "agent-task-release",
+    "agent-task-spend", "agent-task-verify", "agent-tasks",
+    "agent-task", "agent-decisions"}
+for loop in re.finditer(r"for name in \(([^)]*)\):\s*\n\s*p = sub\.add_parser\(name", client):
     cli_subs |= set(re.findall(r'"([\w-]+)"', loop.group(1)))
+companion = set(re.findall(r'"(\w+)"', re.search(
+    r"COMPANION_TYPES = \{(.*?)\}", relay, re.S).group(1)))
 cli_types = {x.replace("-", "_") for x in cli_subs}
-check(known == cli_types, "CLI subcommands == relay types",
-      "diff: " + str(known ^ cli_types) if known != cli_types else "")
+check(known | companion == cli_types, "CLI subcommands == relay types",
+      "diff: " + str((known | companion) ^ cli_types)
+      if known | companion != cli_types else "")
 mcp_types = set(re.findall(r'"type": "(\w+)"', mcp))
-check(known <= mcp_types, "MCP covers every command type",
-      "missing: " + str(sorted(known - mcp_types)) if known - mcp_types else "")
+check(known | companion <= mcp_types, "MCP covers every command type",
+      "missing: " + str(sorted((known | companion) - mcp_types))
+      if (known | companion) - mcp_types else "")
 
 # 6. every args.X read in bridge.py main() is declared in argparse
 declared = set(re.findall(r'dest="(\w+)"', client))

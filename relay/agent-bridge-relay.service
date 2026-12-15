@@ -5,13 +5,13 @@ After=network.target
 [Service]
 Type=simple
 # Adjust the user, paths and token for the host this runs on.
-User=YOUR_USER
-WorkingDirectory=/opt/agent-inspecto/relay
+User=hatch
+WorkingDirectory=/home/hatch/workspace/agent-devtools-bridge/relay
 Environment=BRIDGE_PORT=8791
-Environment=BRIDGE_TOKEN=YOUR_TOKEN
+Environment=BRIDGE_TOKEN=CHANGE_ME_SET_A_LONG_RANDOM_TOKEN
 # Or give each agent its own named token instead of the single one above:
-# Environment=BRIDGE_TOKENS=agent-a:TOKEN1,agent-b:TOKEN2
-ExecStart=/usr/bin/python3 /opt/agent-inspecto/relay/server.py
+# Environment=BRIDGE_TOKENS=rem:TOKEN1,codex:TOKEN2
+ExecStart=/usr/bin/python3 /home/hatch/workspace/agent-devtools-bridge/relay/server.py
 Restart=always
 RestartSec=3
 

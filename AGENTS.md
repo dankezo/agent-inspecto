@@ -187,3 +187,15 @@ Notes that save debugging time:
 - Capture-based commands (`netlog`, `har`, `pack`) see traffic from
   when capture started on that tab; reload or re-trigger the action
   if the buffer is empty.
+
+## v3.10.0 additions
+
+Leap oracles (`diff_oracle`, `replay_compile`, `verifier_kill`,
+`invariant_mine`, `seed_distill`), receipt grounding with
+`pack-verify`, MemoryKernel target memory, verification-code channel
+(`otp_fill`, `magic_link`, `otp_sms`, TOTP vault), hand-step queue,
+version manifest / `version_check`, download wait + sha256 handoff,
+`print_pdf`, `device_emulate`, and isolated A/B profiles. Full
+contract: [AGENT_GUIDE.md](AGENT_GUIDE.md) and
+[PROTOCOL.md](PROTOCOL.md). Lab numbers and their limits are stated
+plainly in [CHANGELOG.md](CHANGELOG.md).

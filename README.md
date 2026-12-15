@@ -1,419 +1,423 @@
-<p align="center">
-  <img src="docs/assets/banner.png" alt="Agent Inspecto - F12 for agents" width="100%">
-</p>
-
 # Agent Inspecto
 
-**F12 for agents: give any AI agent hands and eyes inside your real,
-already-logged-in browser.**
+Version 3.10.0. See [CHANGELOG.md](CHANGELOG.md).
 
-![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-3.2.12-blue)
-![Chrome](https://img.shields.io/badge/Chrome-supported-brightgreen)
-![Edge](https://img.shields.io/badge/Edge-supported-brightgreen)
-![Firefox](https://img.shields.io/badge/Firefox-experimental-yellow)
-![Dependencies](https://img.shields.io/badge/dependencies-zero-lightgrey)
+A personal bridge that lets agents work inside pages on the owner's own
+Chrome or Microsoft Edge, using the owner's live signed-in sessions, for
+authorized security testing. 
 
-**[Project site](https://dankezo.github.io/agent-inspecto/)** -
-[npm](https://www.npmjs.com/package/agent-inspecto) -
-[Latest release](https://github.com/dankezo/agent-inspecto/releases/latest) -
-[Watch the demo](https://youtu.be/TU_Bn6TPl30)
+**Any agent can use it**: external app agents, Codex,
+browser-use agents, other agent chats, or plain scripts. Agents should
+read [AGENT_GUIDE.md](AGENT_GUIDE.md) - it is the public contract (REST
+endpoints, MCP tools, tab selection, etiquette).
 
-Inspecto lets an agent - Codex, Claude Code, or a plain shell script -
-work inside the tabs you already have open: run JavaScript in the page,
-watch network traffic and WebSocket frames, read console output,
-inspect cookies and storage, replay requests with the page's live
-session, intercept and rewrite requests, and open new tabs. You stay in
-control through per-agent tokens, optional origin scoping, a global
-pause switch, and a full audit log.
+**Inspecto is the eye; [Inspecto Wand](https://github.com/dankezo/inspecto-wand)
+is the hand.** Wand is the native companion in its own repository: it
+gives the same agent a machine layer (allowlisted jobs, labs, red-team
+tools) over the shared contract in [PROTOCOL.md](PROTOCOL.md).
+Identity rule: Inspecto's iris stays plain by default and upgrades to
+a green galaxy only while Wand is connected; Wand's green gem carries
+its galaxy always.
 
-## Why
+## What v3.10.0 adds
 
-Browser automation usually means a fresh, empty browser: Playwright or
-raw CDP driving a profile that is logged into nothing. That is the
-right tool for CI and scraping. It is the wrong tool when the thing
-you need is *your* session - the internal dashboard behind SSO, the
-admin panel only your account can see, the bug that only reproduces
-with your data.
+- **Leap oracles**: `diff_oracle`, `replay_compile`, `verifier_kill`,
+  `invariant_mine`, `seed_distill` (lab: 30 planted cases, naive 9/30,
+  differential 26/30, +verifier FP 0/15, +invariant 30/30 FP 0;
+  self-made lab, real-target rate not yet proven).
+- **Receipt grounding + POE**: `proven` only when the verbatim excerpt
+  matches pack evidence; `pack-verify` re-checks independently.
+- **MemoryKernel**, coordinator/verifier roles, encrypted vault
+  backup/export, 7-tab dashboard, galaxy iris only while Wand is
+  connected.
+- **Journey pack**: `otp_fill` verification-code channel (codes fill
+  in-extension, never transit relay/chat/logs), `magic_link`,
+  `otp_sms`, TOTP vault, hand-step queue, version manifest,
+  download wait + sha256 handoff, `print_pdf`, `device_emulate`,
+  isolated A/B profiles. CLI + MCP parity.
+- **Latency**: median local command 1009ms to 6.1ms in the house lab.
 
-Inspecto flips it around:
+Default relay is local: `http://127.0.0.1:8791` (editable in the
+popup). Run your own relay; no hosted endpoint is baked in.
 
-| | Playwright / raw CDP | Agent Inspecto |
-|---|---|---|
-| Browser | Fresh automated profile | Your real Chrome/Edge, your tabs |
-| Login state | None, or scripted login | Already logged in as you |
-| Agent sees | DOM it drives itself | Network + bodies, WS frames, console, cookies, storage - DevTools depth |
-| Setup | Driver, browser download, login scripts | Load unpacked extension, run one Python file |
-| Control | The script owns the browser | You do: tokens, pause switch, audit log |
+## What v3 adds over v2
 
-If an agent needs to verify what a site does in a real session, debug
-a page only you can see, or test your own app while logged in,
-Inspecto is the shortest path there.
+- **Rebrand**: Agent Inspecto, new icon set (16/32/48/128 + SVG + favicon).
+- **Storage inspection** (`storage`): localStorage, sessionStorage,
+  IndexedDB database list and Cache Storage names/counts for the page
+  origin, in one command (REST, CLI and MCP).
+- **HAR export** (`har`): a HAR 1.2 document built from the capture
+  buffer; the CLI can write it straight to a `.har` file.
+- **Stack detection** (`sysinfo`): browser family and version, engine
+  (Blink/Gecko/WebKit), OS, language, and a capability matrix - so an
+  agent knows up front whether CDP capture/intercept exists on this
+  browser or only the scripting route.
+- **Live dashboard**: the relay serves `/dashboard`, a realtime console
+  showing every command as it runs (agent, type, origin, the code
+  itself with line numbers, status, duration, result preview), plus
+  stats and a one-click stack detection panel. Feed data is in-memory
+  only and token-gated; `/feed` is the JSON behind it.
+- **Firefox package**: `package.sh` now builds chrome, edge and
+  firefox zips. The Firefox build swaps in `manifest.firefox.json`
+  (background scripts, gecko id). Eval/storage/tabs/cookies work via
+  the scripting route; CDP capture/intercept report unavailable.
 
-![Inspecto live console: running code on the left, command stream on the right](docs/assets/dashboard.png)
+## What v2 adds over v1
 
-*The relay dashboard, with demo data. Every command an agent runs is
-visible live, with its code, result, and duration.*
+v1 could only evaluate JavaScript in a tab. v2 keeps that path intact
+and adds a proper DevTools surface:
 
-## Architecture
+- **Network capture** (Burp-lite history): per-tab ring buffer of the
+  last 300 HTTP requests with method, URL, status, request headers,
+  POST body, response headers, and the response body for JSON/text
+  responses (each body capped at about 50 KB), plus WebSocket frames.
+- **One-shot request interception** via the DevTools Fetch domain:
+  arm a rule, and the NEXT matching request on the tab can be modified
+  (headers and/or body), blocked, or just observed, then the rule
+  disarms itself.
+- **Console capture**: console calls and uncaught exceptions per tab.
+- **Cookies**: list ALL cookies for a domain, including HttpOnly ones
+  (metadata only by default; values only on explicit request), plus
+  set/delete for session tests.
+- **Tab management**: list all tabs; open a NEW tab at a given URL
+  (`tabs_create`, v3.2.5); target commands by tab id or URL
+  substring, not just by origin.
+- **Snapshots**: title, URL, full outerHTML (capped) and a JPEG
+  screenshot when the tab is active.
+- **Per-token origin scoping** on the relay: a token can be restricted
+  to an allowlist of origins; out-of-scope commands get HTTP 403.
+- **Microsoft Edge support**: the same extension package loads in Edge
+  (see the Edge section below).
+- The popup now comes prefilled with the local relay URL
+  (`http://127.0.0.1:8791`, still editable).
 
-Three small pieces, no build step, zero dependencies (Python standard
-library only):
+## How it works
 
-```mermaid
-flowchart LR
-    A[Any agent<br/>Codex, Claude Code, scripts] -->|MCP stdio| M[mcp/server.py]
-    A -->|CLI| C[client/bridge.py]
-    A -->|plain HTTP| R
-    M --> R[relay/server.py<br/>token auth + audit log]
-    C --> R
-    R <-->|long poll / results| E[extension<br/>Manifest V3]
-    E --> T[Your open tabs<br/>real logged-in sessions]
+```
+Agent (REST client or MCP) --POST /cmd-->  Relay (relay/server.py)
+                                                  |  long poll GET /poll
+                                                  v
+                            Browser extension (background worker)
+                                                  |  chrome.debugger
+                                                  v
+                            Open tab (page context, live session)
+                                                  |
+                                  result  <--POST /result--  extension
+Agent  <--GET /result/<id>--  Relay
 ```
 
-- `extension/` - Manifest V3 extension (Chrome, Edge, experimental
-  Firefox variant). Long-polls the relay, executes commands against
-  your open tabs.
-- `relay/` - tiny token-authenticated HTTP relay. Agents POST
-  commands, the extension polls and POSTs results. Every command lands
-  in a JSONL audit log as a payload hash, never the payload.
-- `client/bridge.py` and `mcp/server.py` - thin CLI and MCP wrappers
-  over the relay REST API. Anything that can make an HTTP request can
-  drive Inspecto.
+Pieces:
 
-## Features
+1. **extension/** - a Manifest V3 extension, loaded unpacked (Chrome
+   and Edge use the identical package). Its background service worker
+   long-polls the relay and dispatches typed commands:
+   - `eval` evaluates code in the tab with `chrome.debugger`
+     (`Runtime.evaluate`, `awaitPromise`, `returnByValue`). The
+     debugger route runs in the real page context and is not blocked
+     by the page Content Security Policy. If debugger attach fails, it
+     falls back to `chrome.scripting.executeScript` in the MAIN world
+     via `new Function` (a strict page CSP can block the fallback,
+     which is why the debugger route is primary). Results are
+     JSON-serialized, capped at about 200 KB (larger results come back
+     as `{truncated: true, fullLength, preview}`).
+   - Capture commands keep a debugger session attached to the tab and
+     collect `Network.*`, `Runtime.consoleAPICalled` and
+     `Runtime.exceptionThrown` events into per-tab ring buffers held
+     in the worker's memory.
+   - `intercept` enables the Fetch domain with a one-shot pattern;
+     the next matching request is paused, acted on, and released.
+   - `cookies`, `cookie_set`, `cookie_delete` use `chrome.cookies`;
+     `tabs` uses `chrome.tabs`; `snapshot` uses an eval for the HTML
+     plus `chrome.tabs.captureVisibleTab` for the screenshot.
 
-| Command | What the agent gets |
-|---|---|
-| `eval` | Arbitrary JS in a tab (async body), targeted by origin, tab id, or URL substring |
-| `pack` | One-shot evidence pack: netlog with bodies, WS frames, console, storage, cookies, DOM snapshot, egress |
-| `scan` | Quick recon: stack hints, storage, cookies, capture counts |
-| `netlog` / `consolelog` | Captured HTTP entries, WebSocket frames, console calls, exceptions |
-| `replay` | Re-issue a request via `fetch()` in page context - carries the live session |
-| `intercept` / `rules` | One-shot and persistent request interception: modify headers/body, block, pass |
-| `cookies` | Cookie metadata by default, values only on explicit reveal; set/delete too |
-| `storage` | local/session storage, IndexedDB, Cache Storage |
-| `har` | Export the capture buffer as HAR 1.2 |
-| `tabs` / `tabs-create` | List open tabs, open a new one |
-| `snapshot` | Title, URL, outerHTML, screenshot of the active tab |
-| `sysinfo` / `egress` / `sessions` | Browser stack, egress IP + proxy state, live instances (A/B) |
+2. **relay/** - a tiny Python 3 HTTP server, standard library only.
+   Token-authenticated queue: `POST /cmd`, `GET /poll` (25 s long
+   poll), `POST /result`, `GET /result/<id>`. Binds 0.0.0.0, port from
+   `BRIDGE_PORT` (default 8791). Supports **named multi-agent tokens**
+   with optional origin scoping (see below) and writes a JSONL
+   **audit log** of every accepted command:
+   `{ts, agent, type, originPattern, codeHash}` - the sha256 of the
+   code (eval) or of the canonical params JSON (other types), never
+   the payload itself. Log path: `BRIDGE_AUDIT_LOG` or
+   `audit.log.jsonl` next to `server.py`.
 
-Plus the control plane:
+3. **client/bridge.py** - a CLI for calling the bridge from a shell
+   (legacy `--origin/--code` form plus v2 subcommands).
 
-- **Per-agent named tokens**, optionally scoped to an origin allowlist;
-  out-of-scope commands are rejected by the relay, fail closed
-- **Global pause switch** in the extension popup - while paused, every
-  command returns `paused by owner`
-- **Floating eye** - the living eye pinned to every page corner:
-  click it for relay status, last command, stats, pause and the
-  Live Console; drag to move, double-click to shrink, toggle it
-  in the popup
-- **Sidebar** - right-click any page (or the popup's Sidebar
-  button) for the living eye, command stats and the live command
-  stream, next to the floating eye
-- **Live Console token gate** - the popup and floating eye hand
-  the token to the dashboard in the URL fragment. Browsers never
-  send fragments to a server, so the token stays out of logs and
-  referrers; the dashboard scrubs the address bar and shows its
-  entry screen with that token auto-filled and editable - never a
-  silent sign-in. A Change token button in the dashboard header
-  reopens the gate to switch tokens
-- **Audit log** of every command (agent name + payload hash)
-- **Fail-safe proxy**: the optional egress proxy is off by default,
-  cleared on every worker start, and turns itself off if its gateway
-  stops answering - it can never hold your browser hostage
+4. **mcp/server.py** - a dependency-free MCP server (stdio, JSON-RPC)
+   exposing the bridge as tools over the same relay.
 
-## Quickstart
+For `eval`, the `code` string is an async function body: `return`
+sends a value back and `await` works. `window`, `document`, `fetch`
+and the page session (cookies included) are naturally available
+because the code runs in the page itself.
 
-**Fastest: let your agent do it.** Load the extension once, click
-the Inspecto icon, hit **Copy agent setup**, and paste that prompt
-to any agent. It carries your relay URL and token; the agent starts
-the relay, registers the MCP server, and - if it has browser or
-computer-use control - even loads the extension and pastes the
-relay/token itself. You touch nothing. Without computer use it
-walks you through exactly 2 clicks.
+## Commands
 
-No extension yet, or setting up for someone else? Paste this same
-prompt to the agent yourself - replace `YOUR_TOKEN` with a token you
-choose (the popup's **Generate** button mints one) and the relay URL
-if yours differs. This is the identical text the popup copies, and
-the one on the [project Pages site](https://dankezo.github.io/agent-inspecto/#agents)
-and in [AGENTS.md](AGENTS.md) and the
-[agent skill](skills/agent-inspecto/SKILL.md):
+All commands are POSTed to `/cmd` as JSON with a `type`. Tab-targeted
+commands select their tab with `originPattern` (v1 rule), `tabId`, or
+`urlSubstring` - in that priority order.
 
-```text
-Set up Agent Inspecto for me, end to end. Do not ask me technical questions.
+| Type | Params | Result |
+| --- | --- | --- |
+| `eval` | `code` (top level) | the value the code returned |
+| `netlog_start` | - | `{capturing: true}` |
+| `netlog_stop` | - | `{capturing: false, captured: {http, ws, console}}` |
+| `netlog` | `filter?`, `limit?` | `{autoStarted, counts, entries}` - HTTP entries (`type: "http"`, plus `"ws-handshake"` for WebSocket handshakes) merged with WebSocket frames (`type: "ws"`) in time order. Starts capture automatically if it is off. |
+| `consolelog` | `limit?` | `{autoStarted, entries}` - `{level, text, timestamp}` |
+| `intercept` | `urlPattern`, `action` (`modify`/`block`/`pass`), `modifyHeaders?`, `modifyBody?` | posted when the next matching request fires: `{status: "intercepted", action, request}`; on timeout `{status: "timeout"}` comes back as an error with a note |
+| `cookies` | `domain`, `reveal?` | `{domain, count, cookies}` - name, domain, path, httpOnly, secure, sameSite, expirationDate, hostOnly, session; `value` only when `reveal: true` |
+| `cookie_set` | `url`, `name`, `value`, optional `domain`, `path`, `secure`, `httpOnly`, `sameSite`, `expirationDate` | `{set: true, name, domain, path}` |
+| `cookie_delete` | `url`, `name` | `{removed, name, url}` |
+| `tabs` | - | `{tabs: [{id, url, title, active, windowId}]}` |
+| `tabs_create` | `url` (http/https, required), `active?`, `windowId?` | `{id, url, title, active, windowId}` of the NEW tab opened via `chrome.tabs.create`. For scoped tokens the URL host is the scope target. |
+| `snapshot` | - | `{title, url, html, htmlTruncated, screenshot, screenshotNote}` - screenshot is a JPEG data URL, only when the tab is the active tab of its window |
 
-Relay URL: http://127.0.0.1:8791
-Token: YOUR_TOKEN
+## Trust model (plain version)
 
-1. Relay: if nothing answers at the relay URL, get it from
-   https://github.com/dankezo/agent-inspecto (clone, or the relay zip
-   from Releases) and run:  BRIDGE_TOKEN=YOUR_TOKEN python3 relay/server.py
-   Keep it running in the background.
-2. MCP: register this server in your own config, then reload it:
-   {"mcpServers":{"agent-inspecto":{"command":"npx","args":["-y","-p","agent-inspecto","agent-inspecto-mcp"],
-   "env":{"BRIDGE_URL":"http://127.0.0.1:8791","BRIDGE_TOKEN":"YOUR_TOKEN"}}}}
-3. Extension:
-   - If you have browser or computer-use control of my machine, do it
-     all yourself: open the browser extensions page, enable developer
-     mode, load the unpacked extension/ folder from the repo (or the
-     release zip), open the Inspecto popup, paste the relay URL and
-     token above, click Save, and confirm the popup says connected.
-     I should not have to touch anything.
-   - Only if you have no browser/computer use, tell me exactly these
-     2 steps and nothing else: (a) load the Inspecto extension from
-     the repo/release zip in my browser, (b) open its popup, paste
-     the relay URL and token above, click Save.
-4. Verify with the tabs tool (or: BRIDGE_URL=http://127.0.0.1:8791 BRIDGE_TOKEN=YOUR_TOKEN npx -y agent-inspecto tabs).
-   When it lists my open tabs, report one line: connected, plus how
-   many tabs you can see. If it fails, fix it yourself first; only
-   come back to me with the exact error and the one click you need.
-```
+- **Any holder of a valid token can run code in any open tab** unless
+  the token is origin-scoped (below). A token is full authority over
+  the owner's open tabs, so tokens are issued per agent and treated
+  like passwords.
+- The owner keeps two controls: **who gets a token** (and revoking one
+  is just removing it from the relay config), and a **global PAUSE
+  switch** in the extension popup. While paused, every command returns
+  `ok: false` with error `"paused by owner"` and nothing executes. The
+  pause state is re-read at execution time, so it bites immediately.
+- The popup also shows relay status and the last command/result
+  summary.
+- Commands never run on `chrome://` / `edge://` pages, extension
+  pages, or other non-http(s) tabs. That is a hard technical limit of
+  the browser, not a setting.
+- The browser shows a "started debugging this browser" banner while a
+  debugger session is attached. With capture running, the session (and
+  the banner) stays attached until `netlog_stop` or the tab closes.
+- Only expose the relay on a trusted network (private VPN or LAN), and
+  remember the audit log shows which agent ran what, where, and when.
 
-You never invent a token. Inspecto mints it for you, and it travels
-one of two ways between your browser and your agent. Pick either.
-
-**Direction A - extension first (token goes into your agent)**
-
-1. Install the extension: open `chrome://extensions` (or
-   `edge://extensions`), enable Developer mode, "Load unpacked",
-   select `extension/`.
-2. Click the Inspecto icon, hit **Generate** next to the Token field.
-   The token is saved in the extension immediately. Hit **Copy**.
-3. Start the relay with that token, and give the same value to your
-   agent as `BRIDGE_TOKEN`:
+## Tokens: one per agent, optionally origin-scoped
 
 ```bash
+# Single token (named "default"):
+export BRIDGE_TOKEN="paste-a-long-random-token-here"
+
+# Named tokens for several agents (v1 form, unscoped):
+export BRIDGE_TOKENS="rem:TOKEN_FOR_REM,codex:TOKEN_FOR_CODEX"
+
+# Scoped tokens: append @origin1,origin2 to restrict an agent.
+# The scoped agent may only target those hosts (or their subdomains):
+export BRIDGE_TOKENS="rem:TOKEN_FOR_REM,scout:TOKEN_FOR_SCOUT@example.com,api.test.dev"
+```
+
+Rules:
+
+- An allowlist entry may be a bare host (`example.com`) or a full
+  origin (`https://example.com`); matching is by host: the target host
+  must equal an entry host or be a subdomain of it.
+- The check applies to the command's `originPattern`; for `cookies`
+  it applies to the cookie `domain`, and for `cookie_set` /
+  `cookie_delete` to the host of the cookie `url`.
+- A scoped command outside the allowlist is rejected by the relay
+  with **HTTP 403** and never reaches the browser (and is not
+  audit-logged, since it was never accepted).
+- A scoped token sending a tab command with only `tabId` or
+  `urlSubstring` (nothing the relay can check) is also rejected with
+  403 - scoped agents must name their origin. The `tabs` command has
+  no target and is allowed for any valid token.
+- Tokens must not contain `@` or `,` characters (hex tokens are fine).
+- The extension itself also uses one of the tokens (put any valid one
+  in its popup); the per-command agent name comes from the token that
+  posted the command. Polling and result posts are not scope-checked.
+
+## Setup
+
+### 1. Start the relay
+
+```bash
+export BRIDGE_TOKENS="rem:TOKEN_FOR_REM,codex:TOKEN_FOR_CODEX"
 cd relay
-BRIDGE_TOKEN=<paste the copied token> python3 server.py
-# port 8791 by default (BRIDGE_PORT to change)
+./start.sh            # foreground, port 8791
 ```
 
-**Direction B - relay first (token goes into the extension)**
+Or as a service: edit `relay/agent-bridge-relay.service` (user, paths,
+tokens), copy it to `/etc/systemd/system/`, then
+`sudo systemctl enable --now agent-bridge-relay`.
 
-1. Start the relay with no token at all:
+Note the relay base URL the extension and the agents will use. The
+default deployment is `http://127.0.0.1:8791`,
+which is also the extension's built-in default (prefilled in the
+popup, and used by the worker when nothing else is saved).
 
-```bash
-cd relay
-python3 server.py
-```
+### 2. Load the extension
 
-2. It generates a token and prints it, plus a ready-to-paste MCP
-   config for your agent. Paste the token into the extension popup
-   (Inspecto icon, Token field, Save), and paste the MCP config into
-   your agent. Note: a generated token dies when the relay stops -
-   use Direction A for a token that survives restarts.
+**Chrome:**
 
-One named, optionally origin-scoped token per agent is also supported:
+1. Open `chrome://extensions`.
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select the `extension/` folder
+   (or unzip `agent-inspecto-extension.zip` from `package.sh`
+   somewhere first and select that folder).
+4. Click the extension icon to open the popup.
+5. The **Relay URL** field is prefilled with the production relay;
+   fill in **Token** (any one valid relay token) and click **Save**.
+   The status line should turn to "connected to relay" within a few
+   seconds.
+6. Leave the **PAUSE** switch off (running). Flip it on any time to
+   stop all agents instantly.
 
-```bash
-BRIDGE_TOKENS="agent-a:<token-a>,agent-b:<token-b>@example.com,*.example.org" \
-  python3 server.py
-```
+**Microsoft Edge:** the same package works unchanged - Edge is
+Chromium-based and supports the MV3 `chrome.*` APIs this extension
+uses (`debugger`, `scripting`, `cookies`, `tabs`, `storage`,
+`alarms`). No code changes and no separate build are needed;
+`package.sh` emits the identical zip as
+`agent-inspecto-edge.zip` purely for convenience.
 
-**Drive it**
+1. Open `edge://extensions`.
+2. Turn on **Developer mode** (bottom left).
+3. Click **Load unpacked** and select the unzipped folder from
+   `agent-inspecto-edge.zip` (or the `extension/` folder).
+   ("Allow extensions from other stores" is NOT needed - that setting
+   is only for installing from the Chrome Web Store; unpacked
+   extensions load directly.)
+4. Continue with the popup steps 4-6 above, exactly as in Chrome.
+
+### 3. Use the REST client
 
 ```bash
 export BRIDGE_URL="http://127.0.0.1:8791"
-export BRIDGE_TOKEN="<the same token as above>"
+export BRIDGE_TOKEN="TOKEN_FOR_REM"
 
+# v1 form, unchanged:
+python3 client/bridge.py --origin phongvu.vn --code "return document.title"
+python3 client/bridge.py --origin phongvu.vn \
+  --code "return await fetch('/api/profile').then(r => r.text())"
+
+# v2 subcommands:
 python3 client/bridge.py tabs
-python3 client/bridge.py eval --origin example.com \
-  --code "return document.title"
-python3 client/bridge.py pack --origin example.com
+python3 client/bridge.py netlog --origin phongvu.vn --filter /api/ --limit 50
+python3 client/bridge.py consolelog --origin phongvu.vn
+python3 client/bridge.py snapshot --origin phongvu.vn
+python3 client/bridge.py cookies --domain phongvu.vn            # metadata only
+python3 client/bridge.py cookies --domain phongvu.vn --reveal   # include values
+python3 client/bridge.py cookie-set --url https://phongvu.vn/ --name test --value 1
+python3 client/bridge.py cookie-delete --url https://phongvu.vn/ --name test
+python3 client/bridge.py intercept --origin phongvu.vn --url-pattern /api/ \
+  --action modify --modify-headers '{"X-Debug": "1"}'
+python3 client/bridge.py replay --origin phongvu.vn \
+  --url https://phongvu.vn/api/profile --method GET
 ```
 
-No clone on the agent side? The CLI and MCP server are on npm
-(Python 3 still required on PATH, zero other dependencies):
+Exit codes: 0 = command ok, 1 = the command ran but returned an error
+(for example no matching tab, or the bridge is paused), 2 = relay
+unreachable, refused (401/403), or timeout.
 
-```bash
-npx -y agent-inspecto tabs
-npx -y agent-inspecto pack --origin example.com
-```
+### 4. Use it from an MCP client (for example Codex)
 
-### HTTPS (only when the relay is not on localhost)
-
-On localhost, plain `http://127.0.0.1:8791` is enough: the traffic
-never leaves your machine, and the token still gates every command.
-HTTPS matters when the relay runs on a different machine than the
-browser or the agent, so the token and command payloads are not
-readable on the wire.
-
-```bash
-cd relay
-BRIDGE_TLS=1 python3 server.py        # or: python3 server.py --tls
-```
-
-The relay serves `https://127.0.0.1:8791` with a self-signed
-certificate for `127.0.0.1`/`localhost`, generated once with openssl
-into `~/.agent-inspecto/tls/` (`BRIDGE_TLS_DIR` moves it;
-`BRIDGE_TLS_CERT` + `BRIDGE_TLS_KEY` bring your own pair, for example
-a real certificate for a hostname). Two one-time steps come with
-self-signed:
-
-1. **Browser:** open `https://127.0.0.1:8791` once and accept the
-   certificate warning, then set the popup Relay field to the
-   `https://` address. Until the browser accepts the certificate,
-   the extension cannot reach the relay.
-2. **Agent:** point `BRIDGE_URL` at the `https://` address and either
-   pin the certificate with `BRIDGE_CA_CERT=~/.agent-inspecto/tls/cert.pem`
-   (CLI and MCP server both honour it) or, for a relay you control,
-   set `BRIDGE_TLS_INSECURE=1` to skip verification.
-
-If openssl is missing, the relay refuses to start in TLS mode and
-prints the exact command to create a certificate yourself - it never
-silently falls back to plain HTTP when TLS was requested.
-
-## Examples
-
-```bash
-# Full picture of a logged-in tab in one shot
-python3 client/bridge.py pack --origin example.com
-
-# Quick recon before deciding where to dig
-python3 client/bridge.py scan --origin example.com
-
-# Call the site's own API with the page's session
-python3 client/bridge.py replay --origin example.com \
-  --url https://example.com/api/me
-
-# Watch what the page actually requests
-python3 client/bridge.py netlog --origin example.com --limit 20
-```
-
-## Use with any agent
-
-Inspecto is agent-agnostic. The contract for agents lives in
-[AGENTS.md](AGENTS.md) (short version + safety rules) and
-[AGENT_GUIDE.md](AGENT_GUIDE.md) (full command reference).
-
-### MCP
-
-Any MCP client that launches stdio servers can use the MCP server,
-straight from npm:
+The MCP server exposes these tools over the same relay: `run_page_js`,
+`replay_via_fetch`, `netlog`, `consolelog`, `cookies`, `tabs`,
+`tabs_create`, `snapshot`. Sample config:
 
 ```json
 {
   "mcpServers": {
     "agent-inspecto": {
-      "command": "npx",
-      "args": ["-y", "-p", "agent-inspecto", "agent-inspecto-mcp"],
+      "command": "python3",
+      "args": ["/home/hatch/workspace/agent-inspecto/mcp/server.py"],
       "env": {
         "BRIDGE_URL": "http://127.0.0.1:8791",
-        "BRIDGE_TOKEN": "YOUR_TOKEN"
+        "BRIDGE_TOKEN": "TOKEN_FOR_CODEX"
       }
     }
   }
 }
 ```
 
-From a clone instead: `"command": "python3", "args":
-["/path/to/agent-inspecto/mcp/server.py"]` with the same env.
-Registry metadata lives in [`server.json`](server.json); agent skill
-in [`skills/agent-inspecto/SKILL.md`](skills/agent-inspecto/SKILL.md).
+Give each MCP client its own named token in `BRIDGE_TOKENS` so the
+audit log can tell agents apart, and scope tokens for agents that only
+need one site.
 
-22 tools: `run_page_js`, `tabs`, `tabs_create`, `netlog`,
-`netlog_start`, `netlog_stop`, `consolelog`, `cookies`, `cookie_set`,
-`cookie_delete`, `storage`, `har`, `snapshot`, `replay_via_fetch`,
-`intercept`, `rules`, `pack`, `scan`, `sysinfo`, `egress`, `proxy`,
-`sessions`.
+## Smoke test
 
-### CLI (no MCP needed)
-
-```bash
-export BRIDGE_URL="http://127.0.0.1:8791"
-export BRIDGE_TOKEN="YOUR_TOKEN"
-python3 client/bridge.py tabs-create --url https://example.com/
-python3 client/bridge.py eval --origin example.com \
-  --code "return document.querySelector('h1')?.textContent"
-```
-
-Exit codes: 0 = ok, 1 = command error, 2 = relay unreachable / 401 /
-403 / timeout.
-
-### Plain HTTP
+1. Start the relay, load the extension, set relay URL and token in the
+   popup (status: "connected to relay", pause switch off).
+2. Open any normal tab, for example `https://example.com`, and click
+   around so it makes some requests.
+3. Run:
 
 ```bash
-curl -s -X POST "$BRIDGE_URL/cmd" \
-  -H "X-Bridge-Token: $BRIDGE_TOKEN" -H "Content-Type: application/json" \
-  -d '{"type": "eval", "originPattern": "example.com",
-       "code": "return document.title", "timeout": 60}'
-# -> {"id": "..."}  then poll GET $BRIDGE_URL/result/<id>
+python3 client/bridge.py --origin example.com --code "return document.title"
+python3 client/bridge.py netlog --origin example.com --limit 5
+python3 client/bridge.py tabs
 ```
 
-## Security
+Expected: the eval ends with `"ok": true`, `"result": "Example
+Domain"`, and a `"tab"` field naming the tab used; netlog returns the
+tab's recent requests; tabs lists the open tabs. Then flip the popup
+PAUSE switch on and run the eval again: it should fail with
+`"paused by owner"`. Flip it back off. That confirms the happy path,
+the capture path, and the owner's kill switch.
 
-**A valid token is full control of your browser.** `eval` runs
-arbitrary JavaScript in any open tab, with that tab's logged-in
-session. A token holder can read cookies and storage and act as you on
-sites you are logged into. Treat tokens like passwords to your whole
-browsing life.
-
-- Only install Inspecto on your own machine and your own browser.
-- One named token per agent; scope it to the origins it needs; revoke
-  by removing it from the relay config.
-- Never expose the relay to the internet without authentication in
-  front of it. Beyond localhost, enable its built-in HTTPS
-  (`BRIDGE_TLS=1`, see Quickstart) behind a reverse proxy you control,
-  or keep it on a private network (VPN, Tailscale, SSH tunnel).
-- Use the popup pause switch whenever agents should not act.
-- Review the audit log if you ever wonder what an agent did.
-
-## Browser support
-
-- **Chrome / Edge** - supported, live-proven. Full feature set,
-  including debugger-protocol capture and interception.
-- **Firefox** - experimental. A Firefox manifest ships in the repo
-  (`./package.sh` builds all three zips) and the scripting route works
-  in the harness, but it is not yet live-proven in a real Firefox;
-  capture/interception features report themselves unavailable in
-  `sysinfo` there.
-
-## Tests
-
-```bash
-tests/run_all.sh
-```
-
-Relay tests, extension harness tests, and a mutation check.
-`tests/FINDINGS.md` documents the failure modes these guard against;
-`tools/qa_gate.py` is the release gate.
-
-## Roadmap
-
-- `tabs_close` - let agents close the tabs they opened, completing the
-  tab lifecycle
-- Firefox live verification in a real browser profile
-- Multi-instance hardening (two browsers / two roles, one agent)
-- Heartbeat self-healing so a sleeping service worker recovers without
-  owner intervention
-
-## Layout
+## Files
 
 ```
-extension/      MV3 extension (Chrome/Edge + Firefox manifest)
-relay/          token-authenticated HTTP relay + live dashboard
-client/         bridge.py CLI (+ curl wrapper)
-mcp/            stdio MCP server
-tests/          relay + extension tests, mutation check
-tools/          qa_gate.py release gate
-AGENTS.md       instructions for AI agents using Inspecto
-AGENT_GUIDE.md  full command contract and trust model
-package.sh      builds chrome/edge/firefox extension zips
+extension/manifest.json   MV3 manifest (scripting, debugger, storage, tabs, alarms, cookies)
+extension/background.js   poll loop, command dispatch, capture buffers, interception
+extension/popup.html      popup UI (config, relay status, PAUSE switch, last command)
+extension/popup.js        popup logic (production relay URL prefilled)
+relay/server.py           the relay (stdlib only, named + scoped tokens, audit log)
+relay/start.sh            foreground start script
+relay/agent-bridge-relay.service   systemd unit template
+client/bridge.py          REST CLI (legacy form + v2 subcommands)
+mcp/server.py             MCP server (stdio, stdlib only)
+AGENT_GUIDE.md            public contract for any agent
+package.sh                builds agent-inspecto-extension.zip (Chrome)
+                          and agent-inspecto-edge.zip (Edge, identical code)
 ```
 
-## Changelog and security
+## Limits to know (honest list)
 
-Release history lives in [CHANGELOG.md](CHANGELOG.md). Found a
-security issue in Inspecto itself? See [SECURITY.md](SECURITY.md) -
-please report it privately, not in a public issue.
+- **Interception is one-shot and one-at-a-time per tab.** An armed
+  rule waits for the next matching request, acts once, and disarms.
+  While armed, matching requests pause until acted on; if the
+  extension worker dies while a request is paused, the request waits
+  for the browser's own timeout. Arming is non-blocking: other
+  commands keep flowing while a rule is armed. The Fetch domain was
+  verified against a stubbed protocol harness, not yet against a live
+  browser (see the verification notes in the v2 delivery report).
+- **Capture buffers live in worker memory.** If Chrome/Edge restarts
+  the service worker, the buffers are gone and capture must be
+  restarted (`netlog` restarts it automatically and says so via
+  `autoStarted`). Ring sizes: 300 HTTP entries, 100 WebSocket frames,
+  200 console entries per tab.
+- **Response bodies** are captured only for JSON/text-like responses
+  and capped at about 50 KB each. Binary bodies are skipped. A body
+  can also be missing if the browser evicted it before the worker
+  asked for it.
+- **Screenshots** only work when the target tab is the active tab of
+  its window (`captureVisibleTab` cannot see background tabs), and a
+  snapshot's total result budget is about 500 KB: an oversized
+  screenshot is dropped (with a note) before the HTML is trimmed.
+- **One command at a time per browser** for everything except arming
+  an intercept: the worker handles commands in arrival order, across
+  all agents.
+- The debugger route cannot attach if DevTools is already open and
+  attached to that same tab; close DevTools on the target tab or let
+  the scripting fallback try (eval only - capture and interception
+  need the debugger session).
+- `cookie_set` cannot set every cookie Chrome itself would reject
+  (for example a `Secure` cookie from an insecure URL); a rejection
+  comes back as an error.
+- Service workers sleep when idle; an alarm every 30 seconds restarts
+  the poll loop if the browser killed it, and each long poll also
+  keeps it awake.
+- Results are capped at about 200 KB by design (snapshots: about
+  500 KB). Fetch big payloads in slices from the page code if you
+  need more.
 
-## Contributing
+## Troubleshooting (ghi chú vận hành 09/12/2026)
+- If the relay stops answering, restart it and retry.
+- File `.secrets/client-env.txt` viết dạng `KEY = value` (có khoảng trắng quanh dấu =). Script nào tự parse file này phải strip() cả key lẫn value; nạp bằng shell (set -a; . file) thì bình thường.
+- Lệnh `cookies --domain` khớp theo chuỗi domain: cookie đặt trên `.ticketbox.vn` chỉ hiện khi query đúng `.ticketbox.vn`, query `ticketbox.vn` trả 0.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Issues and PRs welcome - the
-test suite is fast and dependency-free.
 
-## License
-
-MIT - see [LICENSE](LICENSE).
+Scope mode: Scope fence is warn-and-log by default (loosest setting): empty scope allows everything, a provided scope list only adds scopeWarnings for out-of-scope targets, and blocking happens only with explicit scopeMode strict. Rate caps and audit logging stay.

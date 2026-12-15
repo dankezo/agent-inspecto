@@ -4,6 +4,74 @@ All notable changes to Agent Inspecto. Versions before the public
 release were developed privately; dates are the original release
 dates.
 
+## 3.10.0 - 2026-12-15
+
+
+- **Counter cap + reset**: every counter display (dashboard, popup,
+  sidebar, floating eye badge/box) caps at `9999+` past 9999 - display
+  only, the stored count keeps counting. Small Reset buttons zero the
+  counters: popup/sidebar/floating reset the extension
+  `activityStats` through the background worker (recent command list
+  kept, persists in storage); the dashboard header reset (two-step
+  confirm) calls relay `POST /counters/reset` (full token only),
+  clearing the feed history the dashboard counters derive from -
+  audit log, target memory, tokens and queue untouched.
+
+- **Ultimate journey pack**: `magic_link` opener (token URL never
+  returned), `otp_sms` Telnyx poll in-extension + Wand wait-only
+  variant, TOTP vault (RFC 6238, split-box fill), hand-step queue
+  (extension storage + relay /hand-queue + dashboard panel),
+  version manifest + stale-build notices (popup/dashboard/Wand),
+  download wait + sha256 handoff verify, `print_pdf`,
+  `device_emulate` presets, isolated A/B profiles via Wand +
+  relay /profiles registry. CLI + MCP parity for all nine types.
+
+- **Verification-code channel (`otp_fill`)**: email/SMS codes resolve
+  inside the extension (background Gmail tab in the owner's session,
+  vault entry by name, or owner fetch endpoint) and fill the target
+  tab without the code ever transiting the relay, chat, audit log or
+  result. Raw code params refused; one-time requestId, 15-minute
+  expiry cap, expectHost site binding; platform credential references
+  fail closed with guidance (they resolve only in a platform browser
+  task).
+
+The leap release. Honest headline list, each measured in the house lab:
+
+- **Leap oracles**: `diff_oracle` (anon/A/B differential graph ranks BOLA
+  candidates with evidence), `replay_compile` (receipt to id-swap,
+  role-swap, step-drop, reorder variants), `verifier_kill` (ten innocent
+  explanations must die before a finding is reported), `invariant_mine`
+  (learns invariants from legitimate flows, flags violations),
+  `seed_distill` (typed seeds from the real session).
+  Lab: 30 planted cases, naive 9/30, differential 26/30, +verifier
+  FP 0/15, +invariant 30/30 FP 0. Lab is self-made; real-target rate
+  is not yet proven.
+- **Receipt grounding + POE**: a finding is `proven` only when its
+  verbatim excerpt matches evidence inside the pack; `pack-verify`
+  re-checks independently. Fabricated excerpt strips proven.
+- **MemoryKernel**: revision + lease target memory, stale revision 409,
+  clean-cell ledger, dedup leases survive restart.
+- **Latency floor cut**: median local command 1009ms to 6.1ms
+  (long-poll results, parallel read dispatch lanes).
+- **Recon breadth**: 15 Wand tool profiles in a recursive event-graph
+  with scope_distance, budget, rate caps, auto-disable on error.
+- **Knowledge depth**: 32 pattern classes, 13 lane skills from real
+  hunts, FP-trap eval (recall 1.0, fpRate 0.20 stated plainly).
+- **Coordinator / verifier roles**: lease claim-once, per-role budgets,
+  verifier must differ from coordinator and re-checks pack receipts
+  before proven, `decided_by` audit on every attempt.
+- **Vault**: encrypted passphrase backup/export, corruption reported
+  honestly, count-drop warning.
+- **Identity**: galaxy iris GIF + slight green veins only while Wand is
+  connected; plain green eye otherwise. Wand gem carries its galaxy
+  always.
+- **Dashboard**: 7 tabs (Overview, Vault, Logs, Tokens, Sessions,
+  Target Memory, Process), one-viewport Overview, pentest process
+  diagram with real relay numbers only.
+
+Version note: The owner chose 3.10, not 4.0. Inspecto and Wand both ship
+3.10.0 on one version line.
+
 ## 3.2.12 - 2026-12-12
 
 - Live Console always opens on its token gate: the popup token is

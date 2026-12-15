@@ -67,6 +67,37 @@
   .bar .pstate{ font-weight:700; color:var(--text); }
   .bar .pfail{ font-size:11.5px; color:#d8c49a; }
   .bar .pstate.on{ color:var(--accent); }
+  /* Proxy card: full-width, header split (state left, switch right),
+     explanation + actions span the whole card - never left-clustered. */
+  .proxy-card{ margin-top:11px; padding:10px 11px; border:1px solid var(--line);
+    border-radius:6px; background:var(--panel); font-size:12.5px; }
+  .proxy-card.warn{ border-color:#5c4a16; }
+  .proxy-head{ display:flex; align-items:center; gap:10px; }
+  .proxy-head .grow{ flex:1; min-width:0; }
+  .proxy-title{ font-weight:700; color:var(--text); font-size:13.5px; }
+  .proxy-state{ font-weight:700; color:#fbbf24; }
+  .proxy-state.on{ color:var(--accent); }
+  .proxy-state.ready{ color:var(--body); }
+  .proxy-what{ margin:7px 0 0; color:var(--body); line-height:1.45; }
+  .proxy-what b{ color:var(--text); }
+  .proxy-gw{ display:flex; align-items:center; gap:7px; margin-top:8px;
+    color:var(--muted); font-size:12px; }
+  .proxy-gw .dot{ flex:none; width:8px; height:8px; border-radius:50%; background:#3d5546; }
+  .proxy-gw.up .dot{ background:var(--accent); box-shadow:0 0 7px rgba(61,220,151,.75); }
+  .proxy-gw.down .dot{ background:#fbbf24; box-shadow:0 0 7px rgba(251,191,36,.55); }
+  .proxy-gw .grow{ flex:1; min-width:0; }
+  .proxy-actions{ display:grid; grid-template-columns:1fr; gap:8px; margin-top:9px; }
+  .proxy-actions button{ padding:8px 6px; font-size:12.5px; }
+  .proxy-ip{ margin-top:8px; padding:7px 9px; border:1px solid var(--line);
+    border-radius:6px; background:var(--bg); font-size:12px; line-height:1.5;
+    word-break:break-word; }
+  .proxy-ip .ipnum{ font-family:ui-monospace,Consolas,monospace; color:var(--text);
+    font-weight:700; }
+  .proxy-ip .verdict-good{ color:var(--accent); font-weight:700; }
+  .proxy-ip .verdict-warn{ color:#fbbf24; font-weight:700; }
+  .proxy-safety{ margin:8px 0 0; color:var(--muted); font-size:11.5px; line-height:1.45; }
+  .proxy-card .pfail{ font-size:11.5px; color:#d8c49a; margin-top:6px; }
+  .proxy-card .pfail:empty{ display:none; }
   /* twin boxes: Floating eye / Sidebar, equal, neutral */
   .twin{ display:flex; gap:8px; margin-top:8px; }
   .twin .box{ flex:1; min-width:0; display:flex; align-items:center; justify-content:center;
@@ -93,10 +124,99 @@
   details{ margin-top:10px; font-size:12px; color:var(--muted); }
   summary{ cursor:pointer; color:#5f8a6c; font-weight:600; }
   details p{ margin:6px 0 0; }
+  .counters{ display:flex; align-items:center; gap:8px; margin-top:8px;
+    padding:7px 10px; background:var(--panel); border:1px solid var(--line);
+    border-radius:6px; font-size:12.5px; }
+  .counters .grow{ flex:1; min-width:0; }
+  .counters b{ color:var(--text); font-weight:650; }
+  .counters .clabel{ color:var(--muted); font-size:10.5px;
+    letter-spacing:.1em; text-transform:uppercase; }
+  .counters button{ flex:none; padding:4px 11px; font-size:12px;
+    border-radius:999px; }
   .lastevent{ margin-top:9px; font-size:11.5px; color:var(--muted);
     font-family:ui-monospace,Consolas,monospace;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .lastevent b{ color:#5f8a6c; font-weight:600; }
+
+
+  /* Health at a glance: relay / Wand / proxy, three equal cells */
+  .health{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:8px; }
+  .hcell{ border:1px solid var(--line); border-radius:6px; background:var(--panel);
+          padding:7px 9px; min-width:0; transition:border-color .25s ease; }
+  .hcell .hl{ display:flex; align-items:center; gap:5px; font-size:10px;
+              letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+  .hcell .hd{ width:7px; height:7px; border-radius:50%; background:#3d5546; flex:none;
+              transition:background .3s ease, box-shadow .3s ease; }
+  .hcell.on .hd{ background:var(--accent); box-shadow:0 0 7px rgba(61,220,151,.75); }
+  .hcell.warn .hd{ background:#fbbf24; box-shadow:0 0 7px rgba(251,191,36,.6); }
+  .hcell b{ display:block; margin-top:2px; font-size:12.5px; color:var(--text);
+             white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* Motion: purposeful, transform/opacity only, no layout shift */
+  button, a.dash, .twin .box{ transition:transform .16s ease, border-color .16s ease,
+                               background .16s ease, color .16s ease; }
+  button:hover:not(:disabled), a.dash:hover{ transform:translateY(-1px); }
+  button:active:not(:disabled), a.dash:active{ transform:translateY(0) scale(.985); }
+  .status.on .dot{ animation:status-pulse 2s ease-in-out infinite; }
+  @keyframes status-pulse{ 0%,100%{ box-shadow:0 0 4px rgba(61,220,151,.5);}
+                           50%{ box-shadow:0 0 11px rgba(61,220,151,.95);} }
+  .wand-intro.show, .wand-status.show{ animation:row-in .38s cubic-bezier(.2,.9,.25,1) both; }
+  @keyframes row-in{ from{ opacity:0; transform:translateY(-5px);}
+                     to{ opacity:1; transform:none;} }
+  .bar{ transition:border-color .25s ease; }
+  .bar:hover{ border-color:var(--line2); }
+  button.copied-flash{ animation:copied .5s ease; }
+  @keyframes copied{ 0%{ box-shadow:0 0 0 0 rgba(61,220,151,.65);}
+                     100%{ box-shadow:0 0 0 12px rgba(61,220,151,0);} }
+  @media (prefers-reduced-motion: reduce){
+    button, a.dash, .twin .box{ transition:none; }
+    button:hover:not(:disabled), a.dash:hover{ transform:none; }
+    .status.on .dot, .wand-intro.show, .wand-status.show,
+    button.copied-flash{ animation:none; } }
+
+  /* Wand intro row (house addition on baseline): compact gem row,
+     only while Wand is absent and not dismissed. */
+  .wand-intro{ display:none; align-items:center; gap:10px; margin-top:8px;
+    padding:9px 11px; border:1px solid #14532d; border-radius:6px;
+    background:linear-gradient(120deg,#07130c,#0b2416); }
+  .wand-intro.show{ display:flex; }
+  .wand-gem{ width:30px; height:30px; flex:0 0 auto; }
+  .wand-gem-galaxy{ transform-origin:256px 262px; animation:wand-galaxy-spin 18s linear infinite; }
+  @keyframes wand-galaxy-spin{ to{ transform:rotate(360deg);} }
+  .wand-intro .txt{ flex:1; font-size:12px; line-height:1.45; color:#c9e8d4; }
+  .wand-intro .txt b{ color:#4ade80; }
+  .wand-intro a.get{ flex:0 0 auto; padding:6px 11px; border-radius:6px;
+    background:#22c55e; color:#04150a; font-weight:700; font-size:12px; text-decoration:none; }
+  .wand-intro button.x{ flex:0 0 auto; margin:0; padding:2px 7px; background:none;
+    border:0; color:#7fae8f; font-size:15px; cursor:pointer; }
+  .wand-status{ display:none; align-items:center; gap:8px; margin-top:8px;
+    padding:7px 10px; border:1px solid var(--line); border-radius:6px;
+    background:var(--panel); font-size:12.5px; color:var(--accent); font-weight:600; }
+  .wand-status.show{ display:flex; }
+  /* Update notice: only when version_check stored inspectoUpdateNotice. */
+  .update-banner{ display:none; align-items:center; gap:10px; margin-top:8px;
+    padding:9px 11px; border:1px solid #14532d; border-radius:6px;
+    background:linear-gradient(120deg,#07130c,#0b2416); }
+  .update-banner.show{ display:flex; }
+  .update-banner .txt{ flex:1; min-width:0; font-size:12px; line-height:1.45; color:#c9e8d4; }
+  .update-banner .txt b{ color:#4ade80; }
+  .update-banner a.get{ flex:0 0 auto; padding:6px 11px; border-radius:6px;
+    background:#22c55e; color:#04150a; font-weight:700; font-size:12px; text-decoration:none; }
+  /* Galaxy iris: original eye shape untouched, only the green iris
+     fill gains a swirling galaxy while Wand is connected. */
+  .eye .galaxy{ opacity:0; transition:opacity .6s ease; }
+  body.wand-awake .eye .galaxy{ opacity:1; }
+  /* Wand veins: delicate green vessels rise on the sclera and glow
+     softly, only while Wand is connected; slight by design. */
+  .eye .veins{ opacity:0; transition:opacity .8s ease; }
+  body.wand-awake .eye .veins{ opacity:.5;
+    animation:vein-glow 3.4s ease-in-out infinite; }
+  @keyframes vein-glow{
+    0%,100%{ opacity:.32; filter:drop-shadow(0 0 2px rgba(61,220,151,.45)); }
+    50%{ opacity:.62; filter:drop-shadow(0 0 7px rgba(61,220,151,.9)); } }
+  @media (prefers-reduced-motion: reduce){
+    .wand-gem-galaxy{ animation:none; }
+    body.wand-awake .eye .veins{ animation:none; opacity:.35; }
+    }
 </style>
 </head>
 <body>
@@ -107,12 +227,15 @@
           <stop offset="0%" stop-color="#a7f3c9"/><stop offset="45%" stop-color="#3ddc97"/>
           <stop offset="100%" stop-color="#15803d"/>
         </radialGradient>
+        <clipPath id="irisclip"><circle cx="256" cy="150" r="92"/></clipPath>
         <clipPath id="eyeclip"><path d="M 16 150 Q 256 -46 496 150 Q 256 346 16 150 Z"/></clipPath>
       </defs>
       <path d="M 16 150 Q 256 -46 496 150 Q 256 346 16 150 Z" fill="#eef2f4"/>
       <g clip-path="url(#eyeclip)">
+        <g class="veins" aria-hidden="true" fill="none" stroke="#16a34a" stroke-linecap="round"><path d="M28 160 C62 150 92 162 126 154 C148 149 166 151 186 150" stroke-width="7"/><path d="M84 155 C102 140 128 132 160 120" stroke-width="4.5"/><path d="M112 143 C126 134 142 130 160 128" stroke-width="3.5"/><path d="M92 158 C110 172 136 180 166 188" stroke-width="4.5"/><path d="M484 140 C450 150 420 138 386 146 C364 151 346 149 326 150" stroke-width="7"/><path d="M428 145 C410 160 384 168 352 180" stroke-width="4.5"/><path d="M400 157 C386 166 370 170 352 172" stroke-width="3.5"/><path d="M420 142 C402 128 376 120 346 112" stroke-width="4.5"/><path d="M222 26 C236 46 240 66 246 90" stroke-width="4"/><path d="M290 274 C276 254 272 234 266 210" stroke-width="4"/></g>
         <circle cx="256" cy="150" r="92" fill="url(#iris)"/>
         <circle cx="256" cy="150" r="92" fill="none" stroke="#14532d" stroke-width="7"/>
+        <image class="galaxy" href="galaxy-iris.gif" x="164" y="58" width="184" height="184" clip-path="url(#irisclip)" aria-hidden="true"/>
         <circle cx="256" cy="150" r="42" fill="#04070a"/>
         <circle cx="228" cy="118" r="19" fill="#ffffff" opacity="0.95"/>
         <circle cx="284" cy="184" r="9" fill="#ffffff" opacity="0.55"/>
@@ -121,13 +244,14 @@
     </svg>
     <div>
       <h1>Agent <span>Inspecto</span></h1>
-      <p class="tag">F12 for agents - v3.2.12</p>
+      <p class="tag">F12 for agents - v3.10.0</p>
     </div>
     <div class="stack" id="stackLine">detecting...</div>
   </div>
 
   <div class="actions">
-    <button id="copySetup" class="primary" data-tip="Copy a ready prompt for any agent: it sets up the relay and MCP with your relay and token, then tells you the 2 clicks left">Copy agent setup</button>
+    <button id="genPrompt" class="primary" data-tip="Generate a copy-ready prompt for any agent: installation steps, your relay, the current token (read live at click), instances, commands and the full-access note">Gen Prompt</button>
+    <button id="openVault" type="button" data-tip="Open the local Vault page: view, edit, delete or export your stored secrets as Excel. Values never leave this browser">Vault</button>
     <a class="dash" id="dashLink" href="#" target="_blank" rel="noopener" data-tip="Full dashboard: the token rides in the URL fragment (never sent to a server) and is auto-filled on the entry screen, where you can check or change it">Live Console</a>
   </div>
   <div class="twin">
@@ -137,7 +261,17 @@
     <button class="box" id="openSidebar" type="button" data-tip="Open the Inspecto sidebar: living eye, stats and the live command stream">Sidebar</button>
   </div>
 
+  <div class="wand-intro" id="wandIntro"><svg class="wand-gem" viewBox="0 0 512 512" aria-hidden="true"><defs><clipPath id="wandGemClip"><polygon points="150,120 362,120 442,210 256,440 70,210"/></clipPath></defs><polygon points="150,120 362,120 322,210 190,210" fill="#2ebe69"/><polygon points="150,120 190,210 70,210" fill="#1c8c4c"/><polygon points="362,120 442,210 322,210" fill="#22a058"/><polygon points="70,210 190,210 256,440" fill="#0e6034"/><polygon points="190,210 322,210 256,440" fill="#147840"/><polygon points="322,210 442,210 256,440" fill="#0b502c"/><g clip-path="url(#wandGemClip)"><g class="wand-gem-galaxy"><circle cx="256" cy="262" r="7" fill="#ebfff4"/><circle cx="300" cy="240" r="5" fill="#8cf5b9"/><circle cx="215" cy="290" r="5" fill="#c8ffde"/><circle cx="330" cy="300" r="4" fill="#5ae196"/><circle cx="185" cy="235" r="4" fill="#8cf5b9"/><circle cx="285" cy="330" r="4" fill="#c8ffde"/></g></g><polygon points="150,120 362,120 442,210 256,440 70,210" fill="none" stroke="#78f0aa" stroke-width="10" stroke-linejoin="round"/></svg><div class="txt"><b>Inspecto Wand</b> gives your agent hands on this machine: run tools, labs, and jobs locally.</div><a class="get" href="https://github.com/dankezo/inspecto-wand" target="_blank" rel="noopener">Get Wand</a><button class="x" id="wandIntroX" title="Dismiss" aria-label="Dismiss">&times;</button></div>
+  <div class="wand-status" id="wandStatus"><span>&#9670;</span><span>Inspecto Wand connected - galaxy iris awake</span></div>
+  <div class="update-banner" id="updateBanner"><div class="txt" id="updateText"></div><a class="get" id="updateLink" href="#" target="_blank" rel="noopener">Download</a></div>
   <div class="status" id="status" data-tip="Relay connection state, updated live"><span class="dot"></span><span id="statusText">Relay: unknown</span></div>
+
+
+  <div class="health" id="healthRow" aria-label="Health at a glance">
+    <div class="hcell" id="hRelay"><span class="hl"><span class="hd"></span>Relay</span><b>Unknown</b></div>
+    <div class="hcell" id="hWand"><span class="hl"><span class="hd"></span>Wand</span><b>Absent</b></div>
+    <div class="hcell" id="hProxy"><span class="hl"><span class="hd"></span>Proxy</span><b>Off - direct</b></div>
+  </div>
 
   <div class="row">
     <label for="relayUrl">Relay</label>
@@ -167,17 +301,49 @@
     <button id="save" class="primary save" data-tip="Save relay, token, instance and capture settings">Save</button>
   </div>
 
-  <div class="bar">
-    <div class="grow">
-      <span class="pstate" id="proxyState">Proxy OFF</span>
-      <div class="pfail" id="proxyFailsafe"></div>
+  <section class="proxy-card" id="proxyCard" aria-label="Proxy">
+    <div class="proxy-head">
+      <div class="grow">
+        <span class="proxy-title">Proxy</span>
+        <span class="proxy-state" id="proxyState">Off - direct</span>
+      </div>
+      <span class="switch" data-tip="One toggle: Wand starts the gateway, the browser switches, and the exit IP is verified. Any failure rolls back to direct; turning off is direct immediately"><input type="checkbox" id="proxyToggle" aria-label="Proxy on or off"><span class="track"></span></span>
     </div>
-    <span class="switch" data-tip="Route the browser through the local Inspecto Gateway (sing-box on 127.0.0.1:18080). Only turns on if the gateway answers; turns itself off if the gateway stops"><input type="checkbox" id="proxyToggle" aria-label="Proxy"><span class="track"></span></span>
-  </div>
+    <p class="proxy-what" id="proxyWhat"><b>Off:</b> sites see your normal IP.
+      <b>On:</b> Wand starts the gateway on this PC, browser traffic goes
+      out through its exit, and the new exit IP is verified before the
+      toggle settles. Local sites always stay direct.</p>
+    <div class="proxy-gw" id="proxyGateway">
+      <span class="dot"></span>
+      <span class="grow" id="proxyGatewayText">Off - direct</span>
+    </div>
+    <div class="proxy-actions">
+      <button id="testIp" type="button" data-tip="Ask the internet what IP it sees for this browser right now">Test my IP</button>
+    </div>
+    <div class="proxy-ip" id="proxyIp">IP not tested yet. Flip Proxy
+      <b>on</b> - the exit IP is measured and shown here automatically.</div>
+    <div class="pfail" id="proxyFailsafe"></div>
+    <p class="proxy-safety"><b>Safety net:</b> if the gateway stops, the
+      proxy turns itself off within about a minute and the browser goes
+      direct again - pages keep working. After a browser restart the
+      proxy always starts Off; turn it on again here.</p>
+  </section>
 
   <div class="bar pause">
     <label data-tip="Stop every agent command instantly - your kill switch"><input type="checkbox" id="paused"> PAUSE</label>
     <span class="grow" id="pauseState">Running.</span>
+  </div>
+
+  <div class="bar pause">
+    <label data-tip="Kill switch: no auto-buy rule can run while this is on"><input type="checkbox" id="autobuyKill"> AUTO-BUY KILL</label>
+    <span class="grow" id="autobuyState">Auto-buy rules: checking...</span>
+  </div>
+
+  <div class="counters" id="countersRow">
+    <span class="grow"><b id="popCount">0</b> <span class="clabel">commands</span>
+      - <b id="popErrors">0</b> <span class="clabel">errors</span></span>
+    <button id="resetCounters" type="button"
+      data-tip="Reset the command and error counters to 0 everywhere (sidebar and floating eye too) - the recent command list stays">Reset</button>
   </div>
 
   <div class="lastevent" id="lastEventWrap" data-tip="The most recent command your agent ran"><b>last</b> <span id="lastEvent">None yet.</span></div>
@@ -185,7 +351,12 @@
   <details>
     <summary data-tip="Who can do what with a token, and the proxy safety net">Trust model and proxy fail-safe</summary>
     <p>No per-site gate: any valid token can run JS in any open tab. You control the tokens and PAUSE.</p>
-    <p>Proxy off = browser direct, immediately. It also auto-offs if the gateway stops answering.</p>
+    <p>Proxy on asks Wand (through the relay) to start the gateway,
+      switches the browser only once it answers, and verifies the exit
+      IP changed - any failure rolls back to direct with the reason
+      shown. Proxy off = browser direct, immediately, then Wand stops
+      the gateway. If the gateway stops on its own, the proxy turns
+      itself off within about a minute.</p>
   </details>
 
   <script src="popup.js"></script>

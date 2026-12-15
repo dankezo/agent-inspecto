@@ -10,18 +10,6 @@
  "background": {
   "service_worker": "background.js"
  },
- "content_scripts": [
-  {
-   "js": [
-    "floating.js"
-   ],
-   "matches": [
-    "http://*/*",
-    "https://*/*"
-   ],
-   "run_at": "document_idle"
-  }
- ],
  "description": "F12 for agents: run JS, inspect storage, capture network/HAR and cookies in your open tabs on behalf of token-authenticated agents via a relay. Any valid token can target any open http/https tab; the owner controls the tokens and a global pause switch in this popup.",
  "host_permissions": [
   "<all_urls>"
@@ -44,12 +32,38 @@
   "proxy",
   "privacy",
   "webNavigation",
+  "idle",
   "clipboardWrite",
   "contextMenus",
-  "sidePanel"
+  "sidePanel",
+  "downloads"
+ ],
+ "version": "3.10.0",
+ "content_scripts": [
+  {
+   "matches": [
+    "http://*/*",
+    "https://*/*"
+   ],
+   "js": [
+    "floating.js"
+   ],
+   "run_at": "document_idle"
+  }
  ],
  "side_panel": {
   "default_path": "sidebar.html"
  },
- "version": "3.2.12"
+ "web_accessible_resources": [
+  {
+   "resources": [
+    "galaxy-iris.gif",
+    "galaxy-iris.png"
+   ],
+   "matches": [
+    "http://*/*",
+    "https://*/*"
+   ]
+  }
+ ]
 }

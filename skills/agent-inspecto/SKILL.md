@@ -191,3 +191,11 @@ npx -y agent-inspecto pack --origin example.com
   when capture started on that tab; reload or re-trigger the action
   if the buffer is empty.
 - The CLI and MCP server need Python 3 on PATH (zero dependencies).
+
+## v3.10.0
+
+Current version: 3.10.0. Adds leap oracles, receipt grounding,
+MemoryKernel, the verification-code channel (`otp_fill` - codes fill
+in-extension and never transit relay/chat/logs), hand-step queue,
+version manifest, and CLI/MCP parity for the journey pack. See
+`AGENT_GUIDE.md` and `PROTOCOL.md` in the repo for the full contract.

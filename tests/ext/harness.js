@@ -12,7 +12,7 @@
 const fs = require("fs");
 const vm = require("vm");
 
-const MANIFEST_VERSION = "3.2.6";
+const MANIFEST_VERSION = "3.10.0";
 const TEST_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0";
@@ -56,12 +56,18 @@ function makeChrome(state) {
   const listeners = state.listeners;
   return {
     runtime: {
+      id: "inspecto-test-extension-id",
+      getURL: (p) => "chrome-extension://inspecto-test-extension-id/" + p,
       getManifest: () => ({ version: MANIFEST_VERSION, name: "Agent Inspecto" }),
       onInstalled: { addListener: (fn) => listeners.installed.push(fn) },
-      onStartup: { addListener: (fn) => listeners.startup.push(fn) },
       onMessage: { addListener: (fn) => listeners.message.push(fn) },
+      onStartup: { addListener: (fn) => listeners.startup.push(fn) },
+      reload: () => { state.reloadCalls++; },
     },
-    storage: { local: state.storage },
+    storage: { local: state.storage,
+               onChanged: { addListener: (fn) => listeners.storageChanged.push(fn) } },
+    idle: { queryState: async () => state.idleState || "active" },
+    windows: { update: async (id, props) => { state.windowUpdates.push({ id, props }); } },
     alarms: {
       create: (name, info) => state.alarmsCreated.push({ name, info }),
       onAlarm: { addListener: (fn) => listeners.alarm.push(fn) },
@@ -89,16 +95,57 @@ function makeChrome(state) {
         state.tabs.push(tab);
         return tab;
       },
+      remove: async (id) => {
+        const i = state.tabs.findIndex((t) => t.id === id);
+        if (i < 0) throw new Error("No tab with id: " + id);
+        state.removedTabs.push(id);
+        state.tabs.splice(i, 1);
+      },
+      update: async (id, props) => {
+        const tab = state.tabs.find((t) => t.id === id);
+        if (!tab) throw new Error("No tab with id: " + id);
+        Object.assign(tab, props);
+        if (props.active) {
+          for (const t of state.tabs) {
+            if (t.windowId === tab.windowId && t.id !== id) t.active = false;
+          }
+        }
+        state.updatedTabs.push({ id, props });
+        return tab;
+      },
+      reload: async (id) => {
+        // Behavioral fake: reloading a discarded tab really wakes it
+        // (discarded clears, load completes) and the call is logged.
+        const tab = state.tabs.find((t) => t.id === id);
+        if (!tab) throw new Error("No tab with id: " + id);
+        state.reloadedTabs.push(id);
+        tab.discarded = false;
+        tab.status = "complete";
+      },
       captureVisibleTab: async () => {
         throw new Error("captureVisibleTab not available in harness");
       },
     },
     debugger: {
-      attach: async () => {},
-      detach: async () => {},
+      attach: async (target) => {
+        state.dbgAttachCalls.push(target && target.tabId);
+        if (state.dbgAttachError) throw new Error(state.dbgAttachError);
+      },
+      detach: async (target) => {
+        state.dbgDetachCalls.push(target && target.tabId);
+      },
       sendCommand: async (target, method, params) => {
         state.dbgCalls.push({ tabId: target && target.tabId, method, params });
         if (state.dbgResponder) return state.dbgResponder(method, params);
+        if (method === "Runtime.evaluate" && state.evalResponder) {
+          return { result: { value: state.evalResponder(params.expression) } };
+        }
+        if (method === "Page.captureScreenshot") {
+          return { data: Buffer.from("fakepng").toString("base64") };
+        }
+        if (method === "Page.getLayoutMetrics") {
+          return { cssContentSize: { width: 1280, height: 2000 } };
+        }
         if (method === "Fetch.getResponseBody") {
           return {
             body: Buffer.from("original-body", "utf8").toString("base64"),
@@ -111,23 +158,14 @@ function makeChrome(state) {
       onDetach: { addListener: (fn) => listeners.dbgDetach.push(fn) },
     },
     scripting: {
-      executeScript: async (injection) => {
-        state.scriptInjections.push(injection);
-        return [
-          { result: state.scriptResult !== undefined ? state.scriptResult : {} },
-        ];
-      },
-    },
-    contextMenus: {
-      create: (props) => state.contextMenusCreated.push(props),
-      removeAll: (cb) => { state.contextMenusCreated.length = 0; if (cb) cb(); },
-      onClicked: { addListener: (fn) => listeners.contextClicked.push(fn) },
-    },
-    sidePanel: {
-      open: async (opts) => { state.sidePanelOpened.push(opts); },
+      executeScript: async (injection) => [
+        { result: state.scriptResult !== undefined ? state.scriptResult : {} },
+      ],
     },
     cookies: {
-      getAll: async () => state.cookies.slice(),
+      getAll: async (q) => state.cookies.filter((c) =>
+        !q || !q.domain || c.domain === q.domain ||
+        c.domain.endsWith("." + q.domain)),
       set: async (details) => ({ ...details }),
       remove: async (details) => ({ url: details.url, name: details.name }),
     },
@@ -177,11 +215,111 @@ function makeFetch(state) {
       state.postedResults.push(JSON.parse(options.body));
       return { ok: true, status: 200, json: async () => ({}) };
     }
+    if (u.endsWith("/ack")) {
+      state.acks.push(JSON.parse(options.body));
+      return { ok: true, status: 200,
+               json: async () => ({ acked: true, cancelled: Boolean(state.ackCancelled) }) };
+    }
+    if (u.endsWith("/heartbeat")) {
+      state.heartbeats.push(JSON.parse(options.body));
+      return { ok: true, status: 200, json: async () => ({ stored: true }) };
+    }
+    if (u.endsWith("/notify")) {
+      state.notifyPosts.push(JSON.parse(options.body));
+      return { ok: true, status: 200,
+               json: async () => ({ id: "n1", state: "pending",
+                                    approveUrl: "https://relay.test/bridge/approve/tok?action=approve" }) };
+    }
+    if (u.includes("/notify/")) {
+      return { ok: true, status: 200,
+               json: async () => ({ id: "n1",
+                                    state: state.notifyState || "pending" }) };
+    }
+    if (u.endsWith("/events")) {
+      state.eventPosts.push(JSON.parse(options.body));
+      return { ok: true, status: 200, json: async () => ({ stored: true }) };
+    }
+    if (u.endsWith("/egress-fetch")) {
+      state.egressPosts.push(JSON.parse(options.body));
+      if (state.egressDown) {
+        return { ok: false, status: 502, json: async () => ({}) };
+      }
+      return { ok: true, status: 200,
+               json: async () => ({ status: 200,
+                                    headers: { "x-egress": "relay" },
+                                    bodyBase64: Buffer.from("via-egress").toString("base64") }) };
+    }
+    if (state.fetchResponder) {
+      const r = state.fetchResponder(u, options);
+      if (r) return r;
+    }
+    // Relay command intake + result long-poll, as the extension's
+    // proxy orchestration uses them to reach Wand. The fake Wand
+    // (state.companionProxyMode: ok|fail|hang) really flips
+    // gatewayDown, so gateway probes after a companion_proxy on/off
+    // observe the process state the command claimed to create.
+    if (u.endsWith("/cmd")) {
+      const body = JSON.parse(options.body);
+      state.relayCmds.push(body);
+      const id = "relay-cmd-" + state.relayCmds.length;
+      state.relayCmdById[id] = body;
+      return { ok: true, status: 200, json: async () => ({ id }) };
+    }
+    if (u.endsWith("/cancel")) {
+      state.relayCancels.push(JSON.parse(options.body));
+      return { ok: true, status: 200,
+               json: async () => ({ cancelled: true }) };
+    }
+    if (u.includes("/result/")) {
+      const id = decodeURIComponent(
+        u.split("/result/")[1].split("?")[0]);
+      const cmd = state.relayCmdById[id];
+      if (!cmd) {
+        return { ok: false, status: 404,
+                 json: async () => ({ error: "unknown command id" }) };
+      }
+      if (state.companionProxyMode === "hang") {
+        return { ok: true, status: 200,
+                 json: async () => ({ status: "pending", ok: null }) };
+      }
+      if (state.companionProxyMode === "fail") {
+        return { ok: true, status: 200, json: async () => ({
+          status: "done", ok: false,
+          error: "gateway failed to start: sing-box.exe not found" }) };
+      }
+      const action = cmd.params && cmd.params.action;
+      // "ok-but-down": Wand claims success but the gateway process
+      // is not actually answering - the extension's own probe must
+      // catch the lie and refuse the PAC.
+      if (state.companionProxyMode !== "ok-but-down") {
+        if (action === "on") state.gatewayDown = false;
+        if (action === "off") state.gatewayDown = true;
+      }
+      return { ok: true, status: 200, json: async () => ({
+        status: "done", ok: true,
+        result: {
+          action,
+          running: action === "on",
+          gatewayHealthy: action === "on",
+          gateway: "127.0.0.1:18080",
+          lane: (cmd.params && cmd.params.lane) || "exit-vm",
+          exitIp: state.exitIp,
+          started: action === "on",
+          stopped: action === "off",
+        } }) };
+    }
     if (u.endsWith("/poll")) {
       return { ok: true, status: 200, json: async () => ({}) };
     }
     if (u.includes("api.ipify.org")) {
-      return { ok: true, status: 200, json: async () => ({ ip: "203.0.113.7" }) };
+      // Proxy-aware egress: with a PAC applied the internet sees the
+      // gateway exit IP, direct it sees the normal IP - exactly the
+      // before/after the orchestration verifies.
+      if (state.ipifyDown || (state.ipifyDownWhenProxy && state.proxyValue)) {
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      const ip = state.proxyValue ? state.exitIp : state.directIp;
+      return { ok: true, status: 200, json: async () => ({ ip }) };
     }
     if (u.includes("ipapi.co")) {
       return {
@@ -199,7 +337,7 @@ function makeFetch(state) {
       if (state.gatewayDown) {
         return { ok: false, status: 503, json: async () => ({}) };
       }
-      return { ok: true, status: 200, json: async () => ({ now: "gateway" }) };
+      return { ok: true, status: 200, json: async () => ({ now: "exit-vm" }) };
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };
@@ -222,33 +360,56 @@ function load(bgPath, opts = {}) {
     ],
     cookies: [],
     createdTabs: [],
+    removedTabs: [],
+    updatedTabs: [],
+    reloadedTabs: [],
+    dbgAttachCalls: [],
+    dbgDetachCalls: [],
+    dbgAttachError: opts.dbgAttachError || null,
+    windowUpdates: [],
+    acks: [],
+    heartbeats: [],
+    notifyPosts: [], eventPosts: [], egressPosts: [],
+    notifyState: opts.notifyState || null,
+    egressDown: Boolean(opts.egressDown),
+    ackCancelled: Boolean(opts.ackCancelled),
+    idleState: opts.idleState || "active",
+    reloadCalls: 0,
     nextTabId: 100,
     proxyValue: opts.proxyValue || null,
     proxySetCalls: [],
     proxyClearCalls: 0,
     gatewayDown: Boolean(opts.gatewayDown),
+    companionProxyMode: opts.companionProxyMode || "ok",
+    relayCmds: [], relayCmdById: {}, relayCancels: [],
+    directIp: opts.directIp || "203.0.113.7",
+    exitIp: opts.exitIp || "198.51.100.23",
+    ipifyDown: Boolean(opts.ipifyDown),
+    ipifyDownWhenProxy: Boolean(opts.ipifyDownWhenProxy),
     scriptResult: opts.scriptResult,
     dbgResponder: opts.dbgResponder || null,
+    evalResponder: opts.evalResponder || null,
+    fetchResponder: opts.fetchResponder || null,
     dbgCalls: [],
     fetchCalls: [],
     postedResults: [],
     alarmsCreated: [],
-    scriptInjections: [],
-    contextMenusCreated: [],
-    sidePanelOpened: [],
     listeners: {
-      installed: [], startup: [], alarm: [], message: [],
-      contextClicked: [],
+      installed: [], startup: [], alarm: [], storageChanged: [],
+      message: [],
       dbgEvent: [], dbgDetach: [], navCompleted: [],
     },
   };
+  state.storage._map.set("token", "test-token");
+  state.storage._map.set("relayUrl", "http://relay.test");
   const sandbox = {
     chrome: makeChrome(state),
     fetch: makeFetch(state),
     navigator: { userAgent: TEST_UA, platform: "Win32", language: "en-US" },
     console,
     setTimeout, clearTimeout, setInterval, clearInterval,
-    URL, AbortSignal, TextEncoder, TextDecoder,
+    URL, URLSearchParams, AbortSignal, TextEncoder, TextDecoder,
+    crypto: require("crypto").webcrypto,
     btoa: (s) => Buffer.from(s, "binary").toString("base64"),
     atob: (s) => Buffer.from(s, "base64").toString("binary"),
   };
@@ -281,6 +442,24 @@ function load(bgPath, opts = {}) {
         ctx);
       const posted = state.postedResults.slice(before);
       return posted[posted.length - 1] || null;
+    },
+    // Fire a chrome.runtime message exactly as an extension page (or,
+    // with a web-page sender, a content script) would, and resolve
+    // with the worker's sendResponse payload.
+    sendMessage(msg, sender) {
+      return new Promise((resolve) => {
+        let settled = false;
+        const respond = (r) => {
+          if (!settled) { settled = true; resolve(r); }
+        };
+        for (const fn of state.listeners.message) {
+          fn(msg, sender || {
+            id: "inspecto-test-extension-id",
+            url: "chrome-extension://inspecto-test-extension-id/vault.html",
+          }, respond);
+        }
+        setTimeout(() => respond(undefined), 2000);
+      });
     },
     dbgCallsFor(method) {
       return state.dbgCalls.filter((c) => c.method === method);
