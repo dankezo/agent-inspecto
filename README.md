@@ -6,6 +6,8 @@ A personal bridge that lets agents work inside pages on the owner's own
 Chrome or Microsoft Edge, using the owner's live signed-in sessions, for
 authorized security testing. 
 
+Install: [Firefox (Mozilla Add-ons)](https://addons.mozilla.org/addon/agent-inspecto/) - Chrome/Edge: load the extension unpacked as described below.
+
 **Any agent can use it**: external app agents, Codex,
 browser-use agents, other agent chats, or plain scripts. Agents should
 read [AGENT_GUIDE.md](AGENT_GUIDE.md) - it is the public contract (REST
