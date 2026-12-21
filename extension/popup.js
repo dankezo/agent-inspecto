@@ -385,6 +385,7 @@ function genPrompt(opts) {
     "- The token below is full access: run JS in any open tab with my live signed-in sessions, read network traffic and cookies, intercept requests, and (via Wand) run commands and touch files on my machine inside its work folder. There is no per-site gate.",
     "- Treat the token as a password: never log it, commit it, or share it. If a command says the companion is locked by owner, stop and tell me - that is my Lock companion switch. An \"emergency stop\" error means I stopped that job once; it is not a lock, ask me before retrying.",
     "- Only touch tabs, sites and files the current task needs. Prefer read-only probes; restore anything you change.",
+    "- Cookie jar rule: session cookies are bearer credentials that do not age like passwords - they replay my login until expiry or server-side revocation. Read cookie metadata by default; export values only when the task truly needs one (cookies reveal + confirmSessionExport), never collect the whole jar, never log or share a session value. Netlog/HAR/storage redact session material by default for the same reason.",
     "",
     "CONNECTION" + (when ? " (generated " + when + " - if setup fails with 401, ask me to press Gen Prompt again; the token may have rotated)" : ""),
     "Relay URL: " + relayShown,

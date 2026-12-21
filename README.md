@@ -1,6 +1,6 @@
 # Agent Inspecto
 
-Version 3.10.0. See [CHANGELOG.md](CHANGELOG.md).
+Version 3.10.1. See [CHANGELOG.md](CHANGELOG.md).
 
 A personal bridge that lets agents work inside pages on the owner's own
 Chrome or Microsoft Edge, using the owner's live signed-in sessions, for
@@ -20,6 +20,15 @@ tools) over the shared contract in [PROTOCOL.md](PROTOCOL.md).
 Identity rule: Inspecto's iris stays plain by default and upgrades to
 a green galaxy only while Wand is connected; Wand's green gem carries
 its galaxy always.
+
+## What v3.10.1 adds
+
+- Vault fill only enters real password fields, OTP fill always uses
+  the newest code, commands queue per tab instead of globally, and
+  netlog filters by host/method/status.
+- Cookie-jar hardening: session-cookie metadata carries a risk
+  summary, values and raw network/storage output require explicit
+  session-export confirmation and are redacted by default.
 
 ## What v3.10.0 adds
 

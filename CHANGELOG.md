@@ -4,6 +4,31 @@ All notable changes to Agent Inspecto. Versions before the public
 release were developed privately; dates are the original release
 dates.
 
+## 3.10.1 - 2026-12-21
+
+- **Vault fill safety**: passwords only ever enter a real
+  `input[type=password]`; text/email fields that merely mention
+  "password" in autocomplete are rejected, hidden/disabled/readonly
+  fields are skipped, and the type is re-checked right before insert
+  (`password:type-mismatch` recorded in skipped).
+- **OTP fill freshness**: Gmail thread reading uses only the newest
+  message body; extraction prefers the latest code, and a code older
+  than `notBefore` keeps waiting for a fresh mail instead of filling
+  a stale one.
+- **Per-tab command queues**: a long command (otp_fill, wait_for) no
+  longer blocks eval on other tabs; same-tab FIFO is preserved.
+- **Netlog filters**: `host` (exact host or subdomain), `method` and
+  `status` filters.
+- **Cookie-jar hardening**: session cookies are bearer credentials
+  that do not age; `cookies` metadata carries `sessionRisk`, values
+  require `reveal` + `confirmSessionExport`. `netlog`/`har`/`storage`
+  redact Cookie/Set-Cookie/Authorization headers and token-like
+  storage values by default; raw output needs `revealSecrets` +
+  `confirmSessionExport`. CLI `--reveal`/`--reveal-secrets` is the
+  explicit confirmation; MCP gained `confirmSessionExport`.
+- Behavioural tests for all four fixes (181 extension tests pass).
+  Store submission pending owner smoke test on a real browser.
+
 ## 3.10.0 - 2026-12-15
 
 

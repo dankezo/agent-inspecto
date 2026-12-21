@@ -46,7 +46,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.10.0"
+VERSION = "3.10.1"
 
 
 _CONNS = {}
@@ -188,6 +188,10 @@ def build_parser():
         if name == "netlog":
             p.add_argument("--filter", help="only entries whose URL contains this")
             p.add_argument("--limit", type=int, help="max entries (newest last)")
+            p.add_argument("--reveal-secrets", action="store_true",
+                           help="include raw Cookie/Authorization headers "
+                                "(default: redacted; exported sessions "
+                                "replay until revoked)")
         if name == "consolelog":
             p.add_argument("--limit", type=int, help="max entries (newest last)")
 
@@ -227,11 +231,17 @@ def build_parser():
 
     p = sub.add_parser("storage", help="inspect local/session storage, IndexedDB and Cache Storage")
     target_args(p)
+    p.add_argument("--reveal-secrets", action="store_true",
+                   help="include raw token-like storage values "
+                        "(default: redacted)")
     p.add_argument("--timeout", type=int, default=60)
 
     p = sub.add_parser("har", help="export the capture buffer as HAR 1.2")
     target_args(p)
     p.add_argument("--filter", help="only entries whose URL contains this")
+    p.add_argument("--reveal-secrets", action="store_true",
+                   help="include raw Cookie/Authorization headers "
+                        "(default: redacted)")
     p.add_argument("--out", help="write the HAR JSON to this file instead of stdout")
     p.add_argument("--timeout", type=int, default=60)
 
@@ -563,11 +573,18 @@ def main():
             params["filter"] = args.filter
         if getattr(args, "limit", None):
             params["limit"] = args.limit
+        if getattr(args, "reveal_secrets", False):
+            params["revealSecrets"] = True
+            params["confirmSessionExport"] = True
         if params:
             payload["params"] = params
     elif cmd == "cookies":
         payload = {"type": "cookies", "timeout": args.timeout,
-                   "params": {"domain": args.domain, "reveal": bool(args.reveal)}}
+                   "params": {"domain": args.domain,
+                              "reveal": bool(args.reveal),
+                              # --reveal on the CLI is the explicit
+                              # session-export confirmation.
+                              "confirmSessionExport": bool(args.reveal)}}
     elif cmd == "cookie-set":
         params = {"url": args.url, "name": args.name, "value": args.value}
         if args.domain:
@@ -610,12 +627,21 @@ def main():
         payload = {"type": "proxy", "timeout": args.timeout, "params": params}
     elif cmd in ("storage", "sysinfo"):
         payload = {"type": cmd, "timeout": args.timeout}
+        if getattr(args, "reveal_secrets", False):
+            payload["params"] = {"revealSecrets": True,
+                                 "confirmSessionExport": True}
         payload.update(target_payload(args))
     elif cmd == "har":
         payload = {"type": "har", "timeout": args.timeout}
         payload.update(target_payload(args))
+        har_params = {}
         if getattr(args, "filter", None):
-            payload["params"] = {"filter": args.filter}
+            har_params["filter"] = args.filter
+        if getattr(args, "reveal_secrets", False):
+            har_params["revealSecrets"] = True
+            har_params["confirmSessionExport"] = True
+        if har_params:
+            payload["params"] = har_params
         code_, res = run_command(base, token, payload, args.timeout)
         if code_ == 0 and getattr(args, "out", None):
             har = (res.get("result") or {}).get("har")

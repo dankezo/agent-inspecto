@@ -466,6 +466,25 @@ class RelayTest(unittest.TestCase):
         self.assertIn("seen", item2["resultPreview"])
         self.assertIsInstance(item2["durationMs"], int)
 
+    def test_history_preview_redacts_session_values(self):
+        r = self.relay
+        cid = r.enqueue({"type": "cookies", "instance": "jarinst",
+                         "params": {"domain": "app.example",
+                                    "reveal": True,
+                                    "confirmSessionExport": True}})
+        cmd = r.poll("jarinst")
+        self.assertEqual(cmd["id"], cid)
+        r.raw("POST", "/result", TESTER,
+              {"id": cid, "ok": True,
+               "result": {"cookies": [{"name": "session_id",
+                                       "value": "sess-secret-xyz"}],
+                          "requestHeaders":
+                              {"Cookie": "session_id=sess-secret-xyz"}}})
+        _, feed = r.raw("GET", "/feed", TESTER)
+        item = next(i for i in feed["items"] if i["id"] == cid)
+        self.assertNotIn("sess-secret-xyz", item["resultPreview"])
+        self.assertIn("[redacted]", item["resultPreview"])
+
     def test_counters_reset_clears_history_only(self):
         r = self.relay
         cid = r.enqueue({"type": "eval", "code": "counterprobe",
@@ -1697,7 +1716,7 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(r.raw("GET", "/version-manifest", "wrong")[0], 401)
         status, data = r.raw("GET", "/version-manifest", TESTER)
         self.assertEqual(status, 200, data)
-        self.assertEqual(data["latest"], "3.10.0")
+        self.assertEqual(data["latest"], "3.10.1")
         self.assertEqual(data["latestVersion"], data["latest"])
         self.assertEqual(data["wandLatest"], data["latest"])
         self.assertTrue(data["minSupported"])
@@ -1705,14 +1724,14 @@ class RelayTest(unittest.TestCase):
         self.assertTrue(data["notes"])
         # /bridge mount prefix routes the same way.
         status, bridged = r.raw("GET", "/bridge/version-manifest", TESTER)
-        self.assertEqual((status, bridged["latest"]), (200, "3.10.0"))
+        self.assertEqual((status, bridged["latest"]), (200, "3.10.1"))
         # Heartbeat + sessions carry latestVersion for update checks.
         status, hb = r.raw("POST", "/heartbeat", TESTER, {
             "instance": "ult-hb", "kind": "extension",
             "version": "3.10.0", "handler": {}})
-        self.assertEqual((status, hb["latestVersion"]), (200, "3.10.0"))
+        self.assertEqual((status, hb["latestVersion"]), (200, "3.10.1"))
         status, sess = r.raw("GET", "/sessions", TESTER)
-        self.assertEqual(sess["latestVersion"], "3.10.0")
+        self.assertEqual(sess["latestVersion"], "3.10.1")
         self.assertIn("profiles", sess)
         self.assertIn("handPending", sess)
 
@@ -1751,10 +1770,10 @@ class RelayTest(unittest.TestCase):
         self.assertGreaterEqual(mine[0]["ageSeconds"], 0)
         # Resolve removes it from pending; unknown id is 404.
         status, done = r.raw("POST", "/hand-queue/ult-hand-1/resolve",
-                             TESTER, {"resolution": "done by owner"})
+                             TESTER, {"resolution": "done by Danny"})
         self.assertEqual(status, 200, done)
         self.assertEqual(done["item"]["status"], "resolved")
-        self.assertEqual(done["item"]["resolution"], "done by owner")
+        self.assertEqual(done["item"]["resolution"], "done by Danny")
         status, listed = r.raw("GET", "/hand-queue", TESTER)
         self.assertNotIn("ult-hand-1",
                          [i["id"] for i in listed["items"]])

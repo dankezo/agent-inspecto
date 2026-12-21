@@ -32,6 +32,24 @@ def build(out, firefox=False):
 build("agent-inspecto-chrome.zip")
 build("agent-inspecto-edge.zip")
 build("agent-inspecto-firefox.zip", firefox=True)
-print("built chrome, edge, firefox zips")
+# Inspecto Wand lives in its own repo since the 2026-12-13 split.
+wand = os.path.join("..", "inspecto-wand")
+if not os.path.isfile(os.path.join(wand, "inspecto_companion.py")):
+    raise SystemExit(
+        "ERROR: Inspecto Wand repo not found at ../inspecto-wand - "
+        "clone dankezo/inspecto-wand next to this repo to build the "
+        "companion zip.")
+with zipfile.ZipFile("agent-inspecto-companion.zip", "w",
+                     zipfile.ZIP_DEFLATED) as z:
+    for name in ("inspecto_companion.py", "inspecto_setup.pyw",
+                 "inspecto_wand.py", "wand_install.py",
+                 "Setup-Inspecto-Wand.bat", "Run-Inspecto-Wand.bat",
+                 "Cai-Dat-Inspecto.bat", "README.md", "INSTALL.txt",
+                 "companion.example.json", "install-windows.ps1",
+                 "install-linux.sh",
+                 "assets/wand-gem.ico", "assets/wand-gem-64.png",
+                 "assets/wand-gem.svg"):
+        z.write(os.path.join(wand, name), name)
+print("built chrome, edge, firefox, companion (Inspecto Wand) zips")
 EOF
-echo "Wrote agent-inspecto-chrome.zip, agent-inspecto-edge.zip, agent-inspecto-firefox.zip"
+echo "Wrote agent-inspecto-chrome.zip, agent-inspecto-edge.zip, agent-inspecto-firefox.zip, agent-inspecto-companion.zip"

@@ -284,6 +284,17 @@ remembered, and the row disappears the moment Wand connects.
   mismatch is reported as `version-mismatch`, never Connected.
 - Secrets never appear in results, logs, audit entries, or this repo.
   Audit lines carry argv hashes, exit codes, durations.
+- Cookie jar rule: session cookies are bearer credentials that do
+  not age like passwords; an exported value replays the login until
+  expiry or server-side revocation. Cookie reads are metadata-only
+  by default and carry a `sessionRisk` summary; values require
+  `reveal:true` + `confirmSessionExport:true`. `netlog`/`har`/
+  `storage` redact Cookie/Set-Cookie/Authorization headers and
+  token-like storage values by default (raw needs
+  `revealSecrets:true` + `confirmSessionExport:true`), evidence
+  packs inherit that redaction, and relay dashboard history
+  previews redact secret-shaped result fields even when the caller
+  legitimately revealed them.
 
 ## Version pairing
 

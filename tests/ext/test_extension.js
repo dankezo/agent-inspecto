@@ -1748,6 +1748,51 @@ async function main() {
       assert.strictEqual(res.result.sites[1].likelyLoggedIn, false);
     });
 
+  await test("cookie jar: metadata default, export guard, redaction",
+    async () => {
+      const a = load(BG, { evalResponder: (expr) =>
+        expr.includes("localStorage") ? {
+          origin: "https://app.allowed.example",
+          localStorage: { auth_token: "tok-secret-123", theme: "dark",
+                          blob: "aaa.bbb.ccc" },
+          sessionStorage: {}, indexedDB: null, caches: null } : null });
+      await sleep(30);
+      const exp = Math.floor(Date.now() / 1000) + 90 * 86400;
+      a.state.cookies = [
+        { name: "session_id", domain: "app.example", value: "sess-secret",
+          httpOnly: true, secure: true, expirationDate: exp },
+        { name: "theme", domain: "app.example", value: "dark" }];
+      const meta = await a.command({ type: "cookies",
+        params: { domain: "app.example" } });
+      assert.strictEqual(meta.ok, true, JSON.stringify(meta));
+      assert.ok(!JSON.stringify(meta).includes("sess-secret"),
+        "metadata must not carry values");
+      assert.strictEqual(meta.result.sessionRisk.sessionLikeCount, 1);
+      assert.ok(meta.result.sessionRisk.longestSessionExpiryDays >= 89);
+      assert.ok(/revocation/.test(meta.result.sessionRisk.warning));
+      const refused = await a.command({ type: "cookies",
+        params: { domain: "app.example", reveal: true } });
+      assert.strictEqual(refused.ok, false,
+        "reveal without confirmSessionExport must refuse");
+      const revealed = await a.command({ type: "cookies",
+        params: { domain: "app.example", reveal: true,
+                  confirmSessionExport: true } });
+      assert.strictEqual(revealed.ok, true, JSON.stringify(revealed));
+      assert.ok(JSON.stringify(revealed).includes("sess-secret"));
+      const redacted = a.run(`redactNetEntry({url:"https://x/",
+        requestHeaders:{Cookie:"session_id=sess-secret",
+          Authorization:"Bearer tok-secret-123","X-Trace":"keep"},
+        responseHeaders:{"Set-Cookie":"session_id=sess-secret"}})`);
+      assert.ok(!JSON.stringify(redacted).includes("sess-secret"));
+      assert.ok(!JSON.stringify(redacted).includes("tok-secret-123"));
+      assert.strictEqual(redacted.requestHeaders["X-Trace"], "keep");
+      const storage = await a.command({ type: "storage", tabId: 1 });
+      assert.strictEqual(storage.ok, true, JSON.stringify(storage));
+      assert.ok(!JSON.stringify(storage).includes("tok-secret-123"),
+        "storage token redacted by default");
+      assert.strictEqual(storage.result.localStorage.theme, "dark");
+    });
+
   await test("Tier3 macro record/replay round-trip with values map",
     async () => {
       const a = load(BG, { evalResponder: (expr) => {
@@ -1766,7 +1811,7 @@ async function main() {
         params: { action: "stop" } });
       assert.strictEqual(stop.result.steps.length, 2);
       const replay = await a.command({ type: "macro_replay", tabId: 1,
-        params: { steps: stop.result.steps, values: { name: "Example" } } });
+        params: { steps: stop.result.steps, values: { name: "Danny" } } });
       assert.strictEqual(replay.ok, true, JSON.stringify(replay));
       assert.strictEqual(replay.result.replayed, 2);
       const missing = await a.command({ type: "macro_replay", tabId: 1,
@@ -1815,7 +1860,7 @@ async function main() {
       const set = await a.command({ type: "vault",
         params: { action: "set", name: "card", kind: "card",
                   value: { number: "4111111111111111", exp: "12/30",
-                           cvc: "123", name: "Example User" } } });
+                           cvc: "123", name: "Danny Phan" } } });
       assert.strictEqual(set.ok, true, JSON.stringify(set));
       assert.ok(!JSON.stringify(set).includes("4111111111111111"),
         "card number leaked into result");
@@ -1853,7 +1898,7 @@ async function main() {
       await a.command({ type: "vault",
         params: { action: "set", name: "card", kind: "card",
                   value: { number: "4111111111111111", exp: "12/30",
-                           cvc: "123", name: "Example User" } } });
+                           cvc: "123", name: "Danny Phan" } } });
       await a.command({ type: "vault",
         params: { action: "set", name: "password", kind: "password",
                   value: "s3cret-value" } });
@@ -1941,6 +1986,137 @@ await test("otp_fill extractCodeFromText keyword preference + pattern",
       assert.strictEqual(extract("code AB12CD34 end", "([A-Z0-9]{8})"),
         "AB12CD34");
       assert.strictEqual(extract("year 2026 only"), "2026");
+    });
+
+  await test("2026-12-21 vault_fill refuses password into type=text, FIELD_DETECT needs masked type",
+    async () => {
+      const a = load(BG, {
+        tabs: [{ id: 1, url: "https://shop.example/login", title: "Shop",
+                 active: true, windowId: 1, lastAccessed: 3000 }],
+        evalResponder: (expr) => {
+          if (expr.includes("querySelectorAll(\"input, select, textarea\")")) {
+            return [{ kind: "password", selector: "#pw", type: "text" },
+                    { kind: "email", selector: "#em", type: "email" }];
+          }
+          if (expr.includes("#pw")) return { found: true, type: "text" };
+          if (expr.includes("#em")) return { found: true, type: "email" };
+          return true;
+        },
+      });
+      await sleep(30);
+      await a.command({ type: "vault",
+        params: { action: "set", name: "password", kind: "password",
+                  value: "s3cret-value" } });
+      await a.command({ type: "vault",
+        params: { action: "allow", domain: "shop.example", mode: "auto" } });
+      a.clearDbgCalls();
+      const fill = await a.command({ type: "vault_fill", tabId: 1,
+        params: {} });
+      assert.strictEqual(fill.ok, true, JSON.stringify(fill));
+      assert.ok(!fill.result.filled.includes("password"),
+        "password filled into text field: " + JSON.stringify(fill.result));
+      assert.ok(fill.result.skipped.includes("password:type-mismatch"),
+        JSON.stringify(fill.result));
+      assert.ok(!a.dbgCallsFor("Input.insertText")
+        .some((c) => c.params.text === "s3cret-value"),
+        "secret inserted into plaintext field");
+      // Detection itself: autocomplete hint on type=text is NOT password.
+      const fields = a.run(`(() => {
+        const mk = (type, ac, name) => ({ type, name, id: name,
+          disabled: false, readOnly: false,
+          getAttribute: (k) => k === "autocomplete" ? ac : null,
+          getClientRects: () => [{}], tagName: "INPUT",
+          parentElement: null });
+        const document = { querySelectorAll: () => [
+          mk("text", "current-password", "fake"),
+          mk("password", "current-password", "real"),
+          mk("email", "email", "em")] };
+        const CSS = { escape: (x) => x };
+        return new Function("document", "CSS", FIELD_DETECT_CODE)(
+          document, CSS);
+      })()`);
+      assert.strictEqual(
+        JSON.stringify(fields.map((f) => [f.selector, f.kind])),
+        JSON.stringify([["#real", "password"], ["#em", "email"]]));
+    });
+
+  await test("2026-12-21 otp extract newest code wins in thread text",
+    () => {
+      const extract = (t) => api.run(
+        `extractCodeFromText(${JSON.stringify(t)}, null)`);
+      assert.strictEqual(extract(
+        "Your verification code is 111111. " +
+        "Your verification code is 222222."), "222222");
+      const scan = api.run("gmailScanCode({}, null)");
+      assert.ok(scan.includes("bodies[bodies.length - 1]"),
+        "gmail scan must read newest thread body only");
+      assert.ok(!scan.includes("for (const b of bodies)"),
+        "gmail scan must not concatenate thread bodies");
+    });
+
+  await test("2026-12-21 dispatch lanes: slow tab does not block other tab, same tab FIFO",
+    async () => {
+      const a = load(BG, {
+        tabs: [
+          { id: 1, url: "https://a.example/", title: "A", active: true,
+            windowId: 1, lastAccessed: 3000 },
+          { id: 2, url: "https://b.example/", title: "B", active: false,
+            windowId: 1, lastAccessed: 2000 }],
+        dbgResponder: (method, params) => {
+          if (method === "Runtime.evaluate" &&
+              params.expression.includes("SLOW_MARKER")) {
+            return new Promise((r) => setTimeout(() =>
+              r({ result: { value: "slow" } }), 400));
+          }
+          if (method === "Runtime.evaluate") {
+            return { result: { value: "fast" } };
+          }
+          return {};
+        },
+      });
+      await sleep(30);
+      const before = a.state.postedResults.length;
+      a.run(`dispatchCommand({}, { id: "lane-slow", type: "eval",
+        tabId: 1, timeout: 30, code: "return 'SLOW_MARKER'" })`);
+      a.run(`dispatchCommand({}, { id: "lane-fast", type: "eval",
+        tabId: 2, timeout: 30, code: "return 1" })`);
+      a.run(`dispatchCommand({}, { id: "lane-same-tab", type: "eval",
+        tabId: 1, timeout: 30, code: "return 2" })`);
+      await sleep(900);
+      const ids = a.state.postedResults.slice(before).map((r) => r.id);
+      assert.deepStrictEqual(ids,
+        ["lane-fast", "lane-slow", "lane-same-tab"],
+        "other tab must finish first, same tab stays FIFO: " + ids);
+    });
+
+  await test("2026-12-21 netlog host/method/status filters",
+    async () => {
+      const a = load(BG, {
+        tabs: [{ id: 1, url: "https://app.example/", title: "App",
+                 active: true, windowId: 1, lastAccessed: 3000 }],
+      });
+      await sleep(30);
+      a.run(`(() => { const s = getSession(1); s.capturing = true;
+        s.net.push(
+          { url: "https://api.example.com/v1", method: "GET",
+            status: 200, timestamp: 1 },
+          { url: "https://example.com.evil.test/v1", method: "GET",
+            status: 200, timestamp: 2 },
+          { url: "https://other.test/?u=example.com", method: "POST",
+            status: 500, timestamp: 3 },
+          { url: "https://example.com/login", method: "POST",
+            status: 401, timestamp: 4 });
+      })()`);
+      const byHost = await a.command({ type: "netlog", tabId: 1,
+        params: { host: "example.com" } });
+      assert.deepStrictEqual(
+        byHost.result.entries.map((e) => e.url),
+        ["https://api.example.com/v1", "https://example.com/login"]);
+      const byMethod = await a.command({ type: "netlog", tabId: 1,
+        params: { host: "example.com", method: "post", status: 401 } });
+      assert.deepStrictEqual(
+        byMethod.result.entries.map((e) => e.url),
+        ["https://example.com/login"]);
     });
 
   const otpFixture = () => {
@@ -2531,7 +2707,7 @@ await test("otp_fill extractCodeFromText keyword preference + pattern",
       await a.command({ type: "vault",
         params: { action: "set", name: "card", kind: "card",
                   value: { number: "4111111111111111", exp: "12/30",
-                           cvc: "123", name: "Example User" } } });
+                           cvc: "123", name: "Danny Phan" } } });
       await a.command({ type: "vault",
         params: { action: "allow", domain: "shop.example", mode: "auto" } });
       const add = await a.command({ type: "autobuy",
@@ -4754,7 +4930,7 @@ await test("otp_fill extractCodeFromText keyword preference + pattern",
     await a.command({ type: "vault", params: { action: "set",
       name: "card", kind: "card",
       value: { number: "4111111111111111", exp: "12/30",
-               cvc: "123", name: "Example User" } } });
+               cvc: "123", name: "Danny Phan" } } });
     await a.command({ type: "vault", params: { action: "allow",
       domain: "shop.example", mode: "never" } });
     const short = await a.command({ type: "vault",

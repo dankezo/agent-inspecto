@@ -98,7 +98,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "3.10.0"
+VERSION = "3.10.1"
 # Update manifest: latest tracks this relay build; minSupported is the
 # oldest extension/Wand build the relay contract still serves. zipUrl
 # stays null until a public package URL is published - clients must
@@ -3091,7 +3091,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json(400, {
                         "error": "hand_queue create requires "
                                  "params.message (or reason/host) so "
-                                 "the hand step says what the owner "
+                                 "the hand step says what Danny "
                                  "must do"})
             else:
                 return self._send_json(400, {
@@ -3328,7 +3328,12 @@ class Handler(BaseHTTPRequestHandler):
                         if meta_in.get("instance"):
                             item["instance"] = meta_in["instance"]
                     try:
-                        preview = json.dumps(body.get("result"), ensure_ascii=False, default=str)
+                        # History preview is a dashboard surface: never
+                        # let cookie/session values land in it, even
+                        # when the caller legitimately revealed them.
+                        preview = json.dumps(
+                            _redact_params(body.get("result")),
+                            ensure_ascii=False, default=str)
                     except Exception:
                         preview = str(body.get("result"))
                     item["resultPreview"] = preview[:12000] if preview else None

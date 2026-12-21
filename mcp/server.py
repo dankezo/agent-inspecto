@@ -43,7 +43,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "3.10.0"
+VERSION = "3.10.1"
 BASE = os.environ.get("BRIDGE_URL", "http://127.0.0.1:8791").rstrip("/")
 TOKEN = os.environ.get("BRIDGE_TOKEN", "")
 
@@ -163,13 +163,17 @@ TOOLS = [
             "List cookies for a domain using chrome.cookies, including "
             "HttpOnly cookies. Returns metadata only (name, domain, "
             "path, httpOnly, secure, sameSite, expirationDate) unless "
-            "reveal is true, in which case values are included too."
+            "reveal is true AND confirmSessionExport is true, in "
+            "which case values are included too. Exported session "
+            "cookies replay the login until expiry or server-side "
+            "revocation - metadata first, values only when needed."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "domain": {"type": "string", "description": "Cookie domain, e.g. phongvu.vn"},
-                "reveal": {"type": "boolean", "description": "Include cookie values (default false)", "default": False},
+                "reveal": {"type": "boolean", "description": "Include cookie values (default false; requires confirmSessionExport)", "default": False},
+                "confirmSessionExport": {"type": "boolean", "description": "Explicit confirmation that exporting live session values is intended", "default": False},
                 "timeout_seconds": {"type": "number", "default": 30},
             },
             "required": ["domain"],
@@ -1321,7 +1325,9 @@ def tool_cookies(args):
         raise ValueError("domain is required")
     payload = {"type": "cookies",
                "params": {"domain": args["domain"],
-                          "reveal": bool(args.get("reveal"))}}
+                          "reveal": bool(args.get("reveal")),
+                          "confirmSessionExport":
+                              bool(args.get("confirmSessionExport"))}}
     return run_command(payload, _timeout(args, 30))
 
 

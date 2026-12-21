@@ -946,14 +946,67 @@ async function hTabsCreate(cmd) {
   };
 }
 
+// Session-export guard (2026-12-16, DEV.to cookie-jar comment): a
+// session cookie is a bearer credential that does not age like a
+// password - whoever holds the value replays the login until the
+// site revokes it server-side. Metadata is the default everywhere;
+// raw session material leaves the browser only behind an explicit
+// two-key confirmation, so an accidental or injected "collect the
+// jar" instruction cannot silently export it.
+const SESSION_COOKIE_RE = /sess|auth|token|login|sid|jwt/i;
+const SENSITIVE_HEADER_RE =
+  /^(cookie|set-cookie|authorization|proxy-authorization|x-api-key|api-key|x-auth-token)$/i;
+function secretExportConfirmed(p) {
+  return p.revealSecrets === true && p.confirmSessionExport === true;
+}
+function redactHeaderMap(headers) {
+  const out = {};
+  for (const [name, value] of Object.entries(headers || {})) {
+    out[name] = SENSITIVE_HEADER_RE.test(name)
+      ? "[redacted len=" + String(value).length + "]" : value;
+  }
+  return out;
+}
+function redactNetEntry(e) {
+  return { ...e,
+    requestHeaders: redactHeaderMap(e.requestHeaders),
+    responseHeaders: e.responseHeaders
+      ? redactHeaderMap(e.responseHeaders) : e.responseHeaders };
+}
+function sessionRiskSummary(cookies) {
+  const sessionLike = cookies.filter((c) => SESSION_COOKIE_RE.test(c.name));
+  const expiries = sessionLike.map((c) => c.expirationDate)
+    .filter((n) => typeof n === "number");
+  const longestDays = expiries.length
+    ? Math.max(0, Math.round((Math.max(...expiries) * 1000 - Date.now())
+        / 86400000)) : null;
+  return {
+    sessionLikeCount: sessionLike.length,
+    longestSessionExpiryDays: longestDays,
+    warning: sessionLike.length
+      ? "session cookies are bearer credentials: they replay the " +
+        "login until expiry or server-side revocation (logout / " +
+        "password change on the site). Treat any exported value " +
+        "like a live password that does not age."
+      : null
+  };
+}
+
 async function hCookies(cmd) {
   const p = cmd.params || {};
-  const all = await chrome.cookies.getAll({ domain: p.domain });
   const reveal = p.reveal === true;
+  if (reveal && p.confirmSessionExport !== true) {
+    throw new Error("cookies reveal refused: exporting cookie values " +
+      "exports live sessions. Pass confirmSessionExport:true only " +
+      "when the task genuinely needs a value; metadata needs no flag.");
+  }
+  const all = await chrome.cookies.getAll({ domain: p.domain });
   return {
     value: {
       domain: p.domain,
       count: all.length,
+      valuesRevealed: reveal,
+      sessionRisk: sessionRiskSummary(all),
       cookies: all.map((c) => {
         const out = {
           name: c.name,
@@ -1034,13 +1087,34 @@ async function hNetlog(cmd) {
   if (p.filter) {
     entries = entries.filter((e) => (e.url || "").includes(p.filter));
   }
+  if (p.host) {
+    // Host filter: exact host or any subdomain of it. Substring filter
+    // alone matched lookalike hosts and query-string mentions.
+    const want = String(p.host).toLowerCase().replace(/^\*\./, "");
+    entries = entries.filter((e) => {
+      try {
+        const h = new URL(e.url).hostname.toLowerCase();
+        return h === want || h.endsWith("." + want);
+      } catch { return false; }
+    });
+  }
+  if (p.method) {
+    entries = entries.filter((e) =>
+      String(e.method || "").toUpperCase() ===
+        String(p.method).toUpperCase());
+  }
+  if (p.status != null) {
+    entries = entries.filter((e) => Number(e.status) === Number(p.status));
+  }
   entries.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
   entries = entries.slice(-limit);
+  const revealSecrets = secretExportConfirmed(p);
   return {
     value: {
       autoStarted,
       counts: { http: s.net.length, ws: s.ws.length },
-      entries
+      secretsRedacted: !revealSecrets,
+      entries: revealSecrets ? entries : entries.map(redactNetEntry)
     },
     tabInfo: { url: tab.url, title: tab.title || "" }
   };
@@ -1213,7 +1287,24 @@ return result;
 
 async function hStorage(cmd) {
   const tab = await resolveTab(cmd);
+  const p = cmd.params || {};
   const value = await evaluateInTab(tab.id, STORAGE_CODE);
+  const revealSecrets = secretExportConfirmed(p);
+  if (!revealSecrets && value) {
+    // Storage is the second cookie jar: auth tokens live here too.
+    for (const storeName of ["localStorage", "sessionStorage"]) {
+      const store = value[storeName];
+      if (!store || typeof store !== "object") continue;
+      for (const [k, v] of Object.entries(store)) {
+        if (typeof v === "string" &&
+            (SESSION_COOKIE_RE.test(k) || /pass|secret|api[_-]?key/i.test(k) ||
+             /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(v))) {
+          store[k] = "[redacted len=" + v.length + "]";
+        }
+      }
+    }
+    value.secretsRedacted = true;
+  }
   return { value, tabInfo: { url: tab.url, title: tab.title || "" } };
 }
 
@@ -1234,6 +1325,8 @@ async function hHar(cmd) {
   }
   let entries = [...s.net];
   if (p.filter) entries = entries.filter((e) => (e.url || "").includes(p.filter));
+  const revealSecrets = secretExportConfirmed(p);
+  if (!revealSecrets) entries = entries.map(redactNetEntry);
   const harEntries = entries.map((e) => {
     const started = e.timestamp ? new Date(e.timestamp * 1000).toISOString() : new Date().toISOString();
     const reqBody = e.postData ? { mimeType: "application/x-www-form-urlencoded", text: e.postData } : undefined;
@@ -1250,6 +1343,7 @@ async function hHar(cmd) {
   });
   const value = {
     autoStarted,
+    secretsRedacted: !revealSecrets,
     har: {
       log: {
         version: "1.2",
@@ -2241,7 +2335,7 @@ async function handlerWatchdogTick() {
 // ---------- Tier 1: own-tab registry + lifecycle ----------
 // Only tabs this extension created may be closed or activated by relay
 // command. The registry persists in storage so a worker restart does
-// not orphan task tabs; the owner's tabs are never in it, so tabs_close
+// not orphan task tabs; Danny's tabs are never in it, so tabs_close
 // on them refuses by construction.
 
 async function loadOwnTabs() {
@@ -3445,7 +3539,7 @@ async function hNeedsHand(cmd) {
 async function needsHandInner(cmd, p, tab, timeoutMs) {
   const tabInfo = { url: tab.url, title: tab.title || "" };
   // Toast + highlight. The injected code never reads field values; it
-  // only flips a flag when the owner clicks Done. Captcha stays his.
+  // only flips a flag when Danny clicks Done. Captcha stays his.
   await evaluateInTab(tab.id, `
     window.__inspectoHandDone = false;
     const old = document.getElementById("inspecto-hand");
@@ -3775,7 +3869,7 @@ async function hMacroReplay(cmd) {
 // separately in the same storage. Honest grade: this stops casual
 // reading and keeps values out of every log/result/audit payload; it
 // is not a hardware keystore. Optional PIN lock adds a restart gate.
-// Auto-allow fill+submit on allowlisted domains (the owner 2026-12-13);
+// Auto-allow fill+submit on allowlisted domains (Danny 2026-12-13);
 // approve mode routes through the needs-hand toast; never refuses.
 // Card profile lives here too; committing a purchase still passes the
 // platform purchase-approval step outside Inspecto. Captcha is human.
@@ -4342,8 +4436,14 @@ for (const el of document.querySelectorAll("input, select, textarea")) {
   const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
   const name = (el.name || "").toLowerCase();
   const type = (el.type || "").toLowerCase();
+  if (el.disabled || el.readOnly || type === "hidden") continue;
+  if (!el.getClientRects || !el.getClientRects().length) continue;
   let kind = null;
-  if (type === "password" || ac.includes("password")) kind = "password";
+  // Password ONLY into a real masked field. autocomplete="current-password"
+  // on a type=text/email input (show-password toggles, SPA quirks) used to
+  // classify it password and the secret landed in plaintext (MOHO/SuperShip
+  // 2026-12-21). Masked type is the ground truth, autocomplete is a hint.
+  if (type === "password") kind = "password";
   else if (ac.includes("cc-number") || /card.?number|ccnum/.test(name)) kind = "cardNumber";
   else if (ac.includes("cc-exp") || /expir|exp.?date/.test(name)) kind = "cardExp";
   else if (ac.includes("cc-csc") || /cvc|cvv|security.?code/.test(name)) kind = "cardCvc";
@@ -4353,9 +4453,29 @@ for (const el of document.querySelectorAll("input, select, textarea")) {
   else if (type === "tel" || ac.includes("tel")) kind = "phone";
   else if (ac === "name" || name === "name" || name === "fullname") kind = "fullName";
   if (!kind) continue;
-  const selector = el.id ? "#" + CSS.escape(el.id)
-    : el.tagName.toLowerCase() + (el.name ? "[name='" + el.name + "']" : "");
-  fields.push({ kind, selector });
+  let selector;
+  if (el.id) selector = "#" + CSS.escape(el.id);
+  else {
+    // Unique path: tag[name=...] alone matched the FIRST same-name field,
+    // which could be the email box above the password box.
+    const parts = [];
+    let node = el;
+    while (node && node.tagName && node.tagName !== "BODY") {
+      let part = node.tagName.toLowerCase();
+      const parent = node.parentElement;
+      if (parent) {
+        const sibs = [...parent.children].filter(
+          (c) => c.tagName === node.tagName);
+        if (sibs.length > 1) {
+          part += ":nth-of-type(" + (sibs.indexOf(node) + 1) + ")";
+        }
+      }
+      parts.unshift(part);
+      node = parent;
+    }
+    selector = parts.join(" > ");
+  }
+  fields.push({ kind, selector, type });
 }
 return fields;
 `;
@@ -4468,11 +4588,26 @@ async function vaultFillTab(tab, p) {
         skipped.push(field.kind);
         continue;
       }
-      await evaluateInTab(tab.id, `
+      const probe = await evaluateInTab(tab.id, `
         const el = document.querySelector(${JSON.stringify(field.selector)});
-        if (el) { el.scrollIntoView({ block: "center" }); el.focus(); }
-        return Boolean(el);
+        if (!el) return { found: false, type: null };
+        el.scrollIntoView({ block: "center" }); el.focus();
+        return { found: true, type: (el.type || "").toLowerCase() };
       `);
+      // Last-moment type gate: page may have re-rendered since detection.
+      // A password goes ONLY into type=password; nothing else goes into a
+      // password box. Boolean probe = legacy fakes, treated as found.
+      const probeType = probe && typeof probe === "object"
+        ? probe.type : null;
+      const probeFound = probe === true ||
+        Boolean(probe && probe.found);
+      if (!probeFound ||
+          (field.kind === "password" && probeType !== null &&
+           probeType !== "password") ||
+          (field.kind !== "password" && probeType === "password")) {
+        skipped.push(field.kind + ":type-mismatch");
+        continue;
+      }
       await dbg(tab.id, "Input.insertText", { text: String(value) });
       filled.push(field.kind);
     }
@@ -4551,7 +4686,7 @@ function extractCodeFromText(text, pattern) {
       windowText.includes(k));
     const score = (nearKeyword ? 2 : 0) +
       (run.code.length === 6 ? 1 : 0);
-    if (!best || score > best.score) best = { ...run, score };
+    if (!best || score >= best.score) best = { ...run, score };
   }
   return best ? best.code : null;
 }
@@ -4584,7 +4719,7 @@ function gmailScanCode(filters, pattern) {
                             run.index + run.code.length + 40);
       const score = (keywords.some((k) => w.includes(k)) ? 2 : 0) +
         (run.code.length === 6 ? 1 : 0);
-      if (!best || score > best.score) best = { code: run.code, score };
+      if (!best || score >= best.score) best = { code: run.code, score };
     }
     return best ? best.code : null;
   };
@@ -4594,11 +4729,14 @@ function gmailScanCode(filters, pattern) {
   }
   const bodies = document.querySelectorAll(".a3s");
   if (bodies.length) {
-    let text = "";
-    for (const b of bodies) text += "\\n" + (b.innerText || "");
+    // Thread view stacks every message chronologically; concatenating all
+    // bodies made extract() return the OLDEST code in the thread
+    // (Phuong Nam 2026-12-21). Newest message = last body only.
+    const text = bodies[bodies.length - 1].innerText || "";
     const subjectEl = document.querySelector("h2.hP, .ha h2");
     const senderEl = document.querySelector(".gD, .go");
-    const dateEl = document.querySelector(".g3, .gK .g3");
+    const dateEls = document.querySelectorAll(".g3, .gK .g3");
+    const dateEl = dateEls.length ? dateEls[dateEls.length - 1] : null;
     const code = extract(text) ||
       extract(subjectEl ? subjectEl.innerText : "");
     return { state: "message", found: Boolean(code), code: code || null,
@@ -4668,8 +4806,13 @@ async function gmailFetchCode(p) {
           if (p.notBefore && scan.dateTitle) {
             const ts = Date.parse(scan.dateTitle);
             if (Number.isFinite(ts) && ts < Number(p.notBefore)) {
-              throw new Error("otp_fill gmail: newest matching " +
-                "message predates notBefore; refusing a stale code");
+              // Stale thread opened before the fresh mail landed: go back
+              // to search and keep polling until waitMs, never fill stale.
+              lastState = "stale";
+              lastReload = 0;
+              await chrome.tabs.update(tab.id, { url }).catch(() => {});
+              await sleep(Math.max(250, Number(p.pollMs) || 2000));
+              continue;
             }
           }
           return { code: scan.code, sender: redactDigits(scan.sender),
@@ -4808,7 +4951,7 @@ async function hOtpFill(cmd) {
     throw new Error("otp_fill source=ref: platform protected " +
       "credential references resolve only inside the platform " +
       "browser task, never in Inspecto or the relay; use " +
-      "source=gmail (extension reads the code in the owner's Gmail " +
+      "source=gmail (extension reads the code in Danny's Gmail " +
       "session) or hand the reference to a browser task");
   } else if (source === "gmail") {
     resolved = await gmailFetchCode(p);
@@ -5608,7 +5751,7 @@ async function hVersionCheck(cmd) {
 }
 
 // ---------- Tier 4: bounded auto-buy rules ----------
-// Each rule is a spec the owner approves once while present. Inside the
+// Each rule is a spec Danny approves once while present. Inside the
 // spec Inspecto watches, fills card from vault, completes checkout,
 // logs a receipt. Outside the spec it stops and asks. This maps to
 // platform purchase preapproval for condition-triggered buys; it is
@@ -5721,7 +5864,7 @@ async function hAutobuy(cmd) {
     await chrome.storage.local.set({
       inspectoAutobuy: state.rules, inspectoAutobuyLog: state.log });
     return { value: { action, bought: true, receipt,
-                      note: "inside owner-approved rule spec; platform purchase approval still applies at commit" },
+                      note: "inside Danny-approved rule spec; platform purchase approval still applies at commit" },
              tabInfo };
   }
   throw new Error("autobuy action must be list, add, remove, enable, disable, kill or check");
@@ -8079,7 +8222,7 @@ function auditJwt(decoded, nowSec) {
   return flags;
 }
 
-// Scope fence, loosest setting (the owner 2026-12-13): warn-and-log by
+// Scope fence, loosest setting (Danny 2026-12-13): warn-and-log by
 // default, never blocks. Empty scope allows everything. A provided
 // scope list only produces scopeWarnings for out-of-scope targets.
 // Blocking happens only with explicit params.scopeMode === "strict".
@@ -10034,7 +10177,7 @@ async function hExecMonitor(cmd) { return { value: execMonitor(cmd.params || {})
 
 // Phase 9: pattern pack per vuln class, own words, FP traps included.
 // Room 9 expansion (2026-12-14): 8 -> 28 classes, each with operator
-// Selective patch 2/3 knowledge depth (2026-12-14, the owner approved):
+// Selective patch 2/3 knowledge depth (2026-12-14, Danny approved):
 // 28 -> 32 classes and 7 -> 13 lanes. Six lane skills distilled from
 // real hunt lanes (trendyol, faraday, hubspot, judgeme, shopify,
 // semrush state files) as generic archetypes: stage-0 gates, FP
@@ -11522,7 +11665,7 @@ async function hBatch(cmd) {
 
 
 // ---------- Room 11: lightfuzz on the real session ----------
-// Systematic parameter probing inside the owner's logged-in tab: mutate
+// Systematic parameter probing inside Danny's logged-in tab: mutate
 // one parameter at a time across 9 probe groups, diff against a
 // baseline, report signals as leads (never confirmed vulns). Seeds
 // come from explicit targets or straight from the netlog ring
@@ -13660,7 +13803,12 @@ const READONLY_TYPES = new Set([
   "replay_compile", "verifier_kill", "seed_distill",
   "invariant_mine"
 ]);
-let _serialChain = Promise.resolve();
+// Serial order is PER TAB, not global: one long otp_fill/wait_for on tab A
+// used to head-of-line block evals on every other tab for 60-170s under
+// parallel agents (2026-12-21), expiring OTPs. Same-tab commands keep
+// strict FIFO (attach/detach and page state stay sane); different tabs
+// run concurrently. Lane key: tabId, else originPattern/urlSubstring.
+const _serialChains = new Map();
 function dispatchCommand(cfg, cmd) {
   const type = cmd.type || "eval";
   const p = cmd.params || {};
@@ -13678,9 +13826,16 @@ function dispatchCommand(cfg, cmd) {
     handleCommand(cfg, cmd).catch(() => {});
     return;
   }
-  _serialChain = _serialChain
-    .then(() => handleCommand(cfg, cmd))
-    .catch(() => {});
+  const laneKey = cmd.tabId != null ? "tab:" + cmd.tabId
+    : cmd.originPattern ? "origin:" + cmd.originPattern
+    : cmd.urlSubstring ? "url:" + cmd.urlSubstring
+    : "global";
+  const prev = _serialChains.get(laneKey) || Promise.resolve();
+  const next = prev.then(() => handleCommand(cfg, cmd)).catch(() => {});
+  _serialChains.set(laneKey, next);
+  next.then(() => {
+    if (_serialChains.get(laneKey) === next) _serialChains.delete(laneKey);
+  });
 }
 
 // ---------- poll loop ----------

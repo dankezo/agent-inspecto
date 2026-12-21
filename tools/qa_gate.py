@@ -38,11 +38,7 @@ popup_js = (ROOT / "extension/popup.js").read_text()
 relay = (ROOT / "relay/server.py").read_text()
 client = (ROOT / "client/bridge.py").read_text()
 mcp = (ROOT / "mcp/server.py").read_text()
-# The egress gateway config is maintainer-local (it carries machine
-# addresses) and is not part of the public tree. When it is absent,
-# the gateway-contract checks below are skipped, not failed.
-_gw_path = ROOT / "egress/windows/config.json"
-gw = json.loads(_gw_path.read_text()) if _gw_path.exists() else None
+gw = json.loads((ROOT / "egress/windows/config.json").read_text())
 
 # 1. syntax
 for f, cmd in [("extension/background.js", ["node", "--check"]),
@@ -107,13 +103,13 @@ for label, src in (("client VERSION", client), ("mcp VERSION", mcp)):
 # Relay source moved to 3.8.0 with Tier 1 (ack/cancel/heartbeat are
 # wire additions; old extensions keep working because /poll and
 # /result shapes are unchanged). It is NOT deployed: production relay
-# still runs its deployed version until the owner verifies on real Edge
+# still runs its deployed version until Danny verifies on real Edge
 # and orders the deploy. This pin makes that deliberate: if the relay
 # version moves again without a release decision recorded here, the
 # gate fails.
-# Pin tracks relay SOURCE version (3.10.0 leap oracles);
-# production deploy still needs owner verification + order.
-DEPLOYED_RELAY_VERSION = "3.10.0"
+# Pin tracks relay SOURCE version (3.10.1 cookie-jar hardening);
+# production deploy still needs Danny verification + order.
+DEPLOYED_RELAY_VERSION = "3.10.1"
 m = re.search(r'VERSION = "([\d.]+)"', relay)
 check(m and m.group(1) == DEPLOYED_RELAY_VERSION,
       "relay VERSION pinned at source " + DEPLOYED_RELAY_VERSION,
@@ -125,19 +121,15 @@ stale = re.findall(r'"3\.\d+\.\d+"', bg)
 check(not stale, "no hardcoded version literals in background.js",
       str(stale) if stale else "")
 
-# 4. contract strings vs gateway config (skipped without local config)
-if gw is None:
-    print("SKIP gateway contract checks - egress/windows/config.json "
-          "not present (maintainer-local file)")
-else:
-    sel = next(o for o in gw["outbounds"] if o.get("type") == "selector")
-    check(("/proxies/" + sel["tag"]) in bg, "clash group name matches config",
-          "config tag=" + sel["tag"])
-    check(gw["experimental"]["clash_api"]["external_controller"] in bg,
-          "clash API address matches config")
-    inb = next(i for i in gw["inbounds"] if i.get("listen_port"))
-    check(("127.0.0.1:" + str(inb["listen_port"])) in bg,
-          "gateway address matches config inbound")
+# 4. contract strings vs gateway config
+sel = next(o for o in gw["outbounds"] if o.get("type") == "selector")
+check(("/proxies/" + sel["tag"]) in bg, "clash group name matches config",
+      "config tag=" + sel["tag"])
+check(gw["experimental"]["clash_api"]["external_controller"] in bg,
+      "clash API address matches config")
+inb = next(i for i in gw["inbounds"] if i.get("listen_port"))
+check(("127.0.0.1:" + str(inb["listen_port"])) in bg,
+      "gateway address matches config inbound")
 
 # 5. command-type parity: relay KNOWN_TYPES == extension HANDLERS+intercept
 known = set(re.findall(r'"(\w+)"', re.search(
