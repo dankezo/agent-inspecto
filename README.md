@@ -1,5 +1,7 @@
 # Agent Inspecto
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-dankezo-agent-inspecto-8c269654/badge.svg)](https://www.tensorblock.co/mcp/servers/github-dankezo-agent-inspecto-8c269654)
+
 Version 3.10.1. See [CHANGELOG.md](CHANGELOG.md).
 
 A personal bridge that lets agents work inside pages on the owner's own
