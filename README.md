@@ -2,6 +2,8 @@
 
 Version 3.10.1. See [CHANGELOG.md](CHANGELOG.md).
 
+[![Listed on MCP Collection](https://img.shields.io/badge/Listed%20on-MCP%20Collection-blue)](https://mcpcollection.com/server/agent-inspecto)
+
 A personal bridge that lets agents work inside pages on the owner's own
 Chrome or Microsoft Edge, using the owner's live signed-in sessions, for
 authorized security testing. 
