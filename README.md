@@ -1,5 +1,7 @@
 # Agent Inspecto
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-dankezo-agent-inspecto-8c269654/badge.svg)](https://www.tensorblock.co/mcp/servers/github-dankezo-agent-inspecto-8c269654)
+
 Version 3.10.1. See [CHANGELOG.md](CHANGELOG.md).
 
 [![Listed on MCP Collection](https://img.shields.io/badge/Listed%20on-MCP%20Collection-blue)](https://mcpcollection.com/server/agent-inspecto)
